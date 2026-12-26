@@ -1,12 +1,13 @@
 'use client';
 import 'leaflet/dist/leaflet.css';
 import { Maximize } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { edges } from '@/data/edges';
 import type { Station } from '@/data/types';
+import { renderers } from '@/lib/renderers';
 import { placeLabels } from '@/lib/labels';
 import type { Hop } from '@/lib/dijkstra';
 import { tiles } from '@/lib/tiles';
@@ -60,11 +61,29 @@ const lineEnds = new Set([...degree].filter(([, n]) => n === 1).map(([id]) => id
 
 export const isVisible = (s: Station, layers: Layers) => layers.status[s.status] && s.lineIds.some((l) => layers.lines[l]);
 
-function Markers({ layers, angle, route, onSelect }: { layers: Layers; angle: number; route: Hop[] | null; onSelect: (id: string) => void }) {
+type StationProps = { s: Station; color?: string; dim: boolean; dark: boolean; labelled: boolean; small: boolean; onSelect: (id: string) => void };
+
+// Memoised so that only stations whose appearance changes are touched.
+const StationMarker = memo(function StationMarker({ s, color, dim, dark, labelled, small, onSelect }: StationProps) {
+  const map = useMap();
+  const center = useMemo(() => [s.lat, s.lng] as [number, number], [s]);
+  const style = useMemo(() => ({ color: s.isInterchange ? (dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? 0.18 : 1, opacity: dim ? 0.18 : 1, weight: 3 }), [s, color, dim, dark]);
+  const events = useMemo(() => ({ click: () => onSelect(s.id) }), [s, onSelect]);
+  return (
+    <CircleMarker renderer={renderers(map).stations} center={center} radius={s.isInterchange ? 7 : 5} pathOptions={style} bubblingMouseEvents={false} eventHandlers={events}>
+      {labelled && <Tooltip permanent direction="right"><span className={`label ${small ? 'label-small' : ''} ${dim ? 'label-dim' : ''}`}>{s.name}</span></Tooltip>}
+    </CircleMarker>
+  );
+});
+
+type MarkersProps = { layers: Layers; angle: number; route: Hop[] | null; onSelect: (id: string) => void };
+
+const Markers = memo(function Markers({ layers, angle, route, onSelect }: MarkersProps) {
   // With a route active, everything off it fades; start, end and change labels come from RouteLayer.
-  const onRoute = new Set(route?.flatMap((h) => [h.from, h.to]));
-  const stops = route?.length ? keyStops(route) : null;
-  const keyIds = new Set(stops ? [stops.start, stops.end, ...stops.changes] : []);
+  const { onRoute, keyIds } = useMemo(() => {
+    const stops = route?.length ? keyStops(route) : null;
+    return { onRoute: new Set(route?.flatMap((h) => [h.from, h.to])), keyIds: new Set(stops ? [stops.start, stops.end, ...stops.changes] : []) };
+  }, [route]);
   const [zoom, setZoom] = useState(12);
   useMapEvents({ zoomend: (e) => setZoom(e.target.getZoom()), click: () => onSelect('') });
   const visible = useMemo(() => stations.filter((s) => isVisible(s, layers)), [layers]);
@@ -77,24 +96,35 @@ function Markers({ layers, angle, route, onSelect }: { layers: Layers; angle: nu
     if (layers.labels.all) return new Set(wanted.map((s) => s.id));
     return placeLabels(wanted, zoom, angle, lineEnds);
   }, [visible, layers, zoom, angle]);
-  return visible.map((s) => {
-    const color = lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color;
-    const dim = !!route && !onRoute.has(s.id);
-    return (
-      <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={s.isInterchange ? 7 : 5}
-        pathOptions={{ color: s.isInterchange ? (layers.dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? 0.18 : 1, opacity: dim ? 0.18 : 1, weight: 3 }}
-        bubblingMouseEvents={false} eventHandlers={{ click: () => onSelect(s.id) }}>
-        {labelled.has(s.id) && !keyIds.has(s.id) && <Tooltip permanent direction="right"><span className={`label ${zoom < 13 ? 'label-small' : ''} ${dim ? 'label-dim' : ''}`}>{s.name}</span></Tooltip>}
-      </CircleMarker>
-    );
+  return visible.map((s) => (
+    <StationMarker key={s.id} s={s} color={lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color}
+      dim={!!route && !onRoute.has(s.id)} dark={layers.dark} small={zoom < 13}
+      labelled={labelled.has(s.id) && !keyIds.has(s.id)} onSelect={onSelect} />
+  ));
+});
+
+const path = (from: string, to: string) => [byId.get(from)!, byId.get(to)!].map((s) => [s.lat, s.lng] as [number, number]);
+
+// Redrawn only when the layer toggles change or a route starts or ends.
+const Network = memo(function Network({ layers, faded }: { layers: Layers; faded: boolean }) {
+  const renderer = renderers(useMap()).edges;
+  const opacity = faded ? 0.18 : 1;
+  return edges.map((e) => {
+    const line = lines.find((l) => l.id === e.lineId);
+    if (e.lineId === 'walk') {
+      if (!isVisible(byId.get(e.from)!, layers) && !isVisible(byId.get(e.to)!, layers)) return null;
+      return <Polyline key={`${e.from}-${e.to}-walk`} renderer={renderer} interactive={false} positions={path(e.from, e.to)} pathOptions={{ color: '#888', weight: 3, dashArray: '2 6', opacity }} />;
+    }
+    if (!line || !layers.lines[line.id] || !layers.status[e.status]) return null;
+    return <Polyline key={`${e.from}-${e.to}-${e.lineId}`} renderer={renderer} interactive={false} positions={path(e.from, e.to)}
+      pathOptions={{ color: line.color, weight: 5, opacity, dashArray: dash[e.status] }} />;
   });
-}
+});
 
 type Props = { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; onSelect: (id: string) => void };
 
-export default function MetroMap({ layers, route, focus, onSelect }: Props) {
+function MetroMap({ layers, route, focus, onSelect }: Props) {
   const t = tiles(layers.dark);
-  const path = (from: string, to: string) => [byId.get(from)!, byId.get(to)!].map((s) => [s.lat, s.lng] as [number, number]);
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
   const [angle, setAngle] = useState(0);
   const [fit, setFit] = useState(0);
@@ -113,23 +143,24 @@ export default function MetroMap({ layers, route, focus, onSelect }: Props) {
     return () => el.removeEventListener('wheel', wheel, { capture: true });
   }, []);
 
+  // Promote the map to its own GPU layer only while it is turning.
+  const spin = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!angle) return;
+    const el = spin.current!;
+    el.style.willChange = 'transform';
+    const timer = setTimeout(() => { el.style.willChange = ''; }, 300);
+    return () => clearTimeout(timer);
+  }, [angle]);
+
   const size = shown ? '142vmax' : '100%';
   return (
     <div ref={frame} className={`map-frame relative h-full w-full overflow-hidden ${layers.basemap ? '' : 'no-basemap'}`}>
-    <div className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
+    <div ref={spin} className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
     <MapContainer center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
       <Rotator angle={angle} />
       {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
-      {edges.map((e) => {
-        const line = lines.find((l) => l.id === e.lineId);
-        if (e.lineId === 'walk') {
-          if (!isVisible(byId.get(e.from)!, layers) && !isVisible(byId.get(e.to)!, layers)) return null;
-          return <Polyline key={`${e.from}-${e.to}-walk`} positions={path(e.from, e.to)} pathOptions={{ color: '#888', weight: 3, dashArray: '2 6', opacity: route ? 0.18 : 1 }} />;
-        }
-        if (!line || !layers.lines[line.id] || !layers.status[e.status]) return null;
-        return <Polyline key={`${e.from}-${e.to}-${e.lineId}`} positions={path(e.from, e.to)}
-          pathOptions={{ color: line.color, weight: 5, opacity: route ? 0.18 : 1, dashArray: dash[e.status] }} />;
-      })}
+      <Network layers={layers} faded={!!route} />
       {route && route.length > 0 && <RouteLayer route={route} dark={layers.dark} onSelect={onSelect} />}
       <Markers layers={layers} angle={angle} route={route} onSelect={onSelect} />
       <FitRoute route={route} />
@@ -148,3 +179,6 @@ export default function MetroMap({ layers, route, focus, onSelect }: Props) {
     </div>
   );
 }
+
+// Opening drawers or typing must not re-render the map.
+export default memo(MetroMap);

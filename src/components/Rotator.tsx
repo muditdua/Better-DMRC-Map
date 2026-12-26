@@ -1,4 +1,5 @@
 'use client';
+import L from 'leaflet';
 import { useEffect } from 'react';
 import { useMap } from 'react-leaflet';
 
@@ -22,6 +23,14 @@ export default function Rotator({ angle }: { angle: number }) {
     const rad = (angle * Math.PI) / 180;
     let last: { x: number; y: number; id: number } | null = null;
     let moved = 0;
+    // Canvas finds the clicked station from these coordinates, so undo the CSS rotation.
+    const original = map.mouseEventToContainerPoint;
+    map.mouseEventToContainerPoint = (e: MouseEvent) => {
+      const box = el.getBoundingClientRect();
+      const x = e.clientX - (box.left + box.width / 2);
+      const y = e.clientY - (box.top + box.height / 2);
+      return L.point(el.clientWidth / 2 + x * Math.cos(rad) + y * Math.sin(rad), el.clientHeight / 2 - x * Math.sin(rad) + y * Math.cos(rad));
+    };
     const down = (e: PointerEvent) => {
       moved = 0;
       last = e.isPrimary ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
@@ -45,6 +54,7 @@ export default function Rotator({ angle }: { angle: number }) {
     window.addEventListener('pointercancel', up);
     return () => {
       map.dragging.enable();
+      map.mouseEventToContainerPoint = original;
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('click', click, true);
       window.removeEventListener('pointermove', move);

@@ -1,9 +1,10 @@
 'use client';
-import { Fragment } from 'react';
-import { CircleMarker, Pane, Polyline, Tooltip } from 'react-leaflet';
+import { Fragment, memo } from 'react';
+import { CircleMarker, Polyline, Tooltip, useMap } from 'react-leaflet';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { isChange, type Hop } from '@/lib/dijkstra';
+import { renderers } from '@/lib/renderers';
 
 const byId = new Map(stations.map((s) => [s.id, s]));
 const at = (id: string) => [byId.get(id)!.lat, byId.get(id)!.lng] as [number, number];
@@ -14,7 +15,8 @@ export function keyStops(route: Hop[]) {
   return { start: route[0].from, end: route.at(-1)!.to, changes };
 }
 
-export default function RouteLayer({ route, dark, onSelect }: { route: Hop[]; dark: boolean; onSelect: (id: string) => void }) {
+function RouteLayer({ route, dark, onSelect }: { route: Hop[]; dark: boolean; onSelect: (id: string) => void }) {
+  const { routeLines, routeStops } = renderers(useMap());
   const casing = dark ? '#ffffff' : '#0f172a';
   const path = [at(route[0].from), ...route.map((h) => at(h.to))];
   const legs: Hop[][] = [];
@@ -26,37 +28,39 @@ export default function RouteLayer({ route, dark, onSelect }: { route: Hop[]; da
   const click = (id: string) => ({ bubblingMouseEvents: false, eventHandlers: { click: () => onSelect(id) } });
   const flag = (id: string, color: string, prefix: string) => (
     <Fragment key={prefix}>
-      <CircleMarker center={at(id)} radius={13} {...click(id)} pathOptions={{ color, weight: 4, fillColor: '#fff', fillOpacity: 1 }}>
+      <CircleMarker renderer={routeStops} center={at(id)} radius={13} {...click(id)} pathOptions={{ color, weight: 4, fillColor: '#fff', fillOpacity: 1 }}>
         <Tooltip permanent direction="right" offset={[10, 0]}><span className="label label-key" style={{ borderColor: color }}>{prefix}: {byId.get(id)!.name}</span></Tooltip>
       </CircleMarker>
-      <CircleMarker center={at(id)} radius={5} interactive={false} pathOptions={{ stroke: false, fillColor: color, fillOpacity: 1 }} />
+      <CircleMarker renderer={routeStops} center={at(id)} radius={5} interactive={false} pathOptions={{ stroke: false, fillColor: color, fillOpacity: 1 }} />
     </Fragment>
   );
   return (
     <>
-      <Pane name="route-lines" style={{ zIndex: 450 }}>
-        <Polyline positions={path} interactive={false} pathOptions={{ color: casing, weight: 13, opacity: 1 }} />
+      <>
+        <Polyline renderer={routeLines} positions={path} interactive={false} pathOptions={{ color: casing, weight: 13, opacity: 1 }} />
         {legs.map((leg, i) => (
-          <Polyline key={`${i}-${leg[0].from}-${leg.at(-1)!.to}`} interactive={false}
+          <Polyline renderer={routeLines} key={`${i}-${leg[0].from}-${leg.at(-1)!.to}`} interactive={false}
             positions={[at(leg[0].from), ...leg.map((h) => at(h.to))]}
             pathOptions={{ color: lines.find((l) => l.id === leg[0].edge.lineId)?.color ?? '#888', weight: 7, opacity: 1 }} />
         ))}
         {/* Dashes march from start to end. */}
-        <Polyline key={`march-${path.join()}`} positions={path} interactive={false} className="route-march"
+        <Polyline renderer={routeLines} key={`march-${path.join()}`} positions={path} interactive={false} className="route-march"
           pathOptions={{ color: '#fff', weight: 3, opacity: 0.9, dashArray: '4 14' }} />
-      </Pane>
-      <Pane name="route-stops" style={{ zIndex: 460 }}>
+      </>
+      <>
         {route.slice(1).map((h) => (
-          <CircleMarker key={h.from} center={at(h.from)} radius={4} {...click(h.from)} pathOptions={{ color: casing, weight: 2, fillColor: '#fff', fillOpacity: 1 }} />
+          <CircleMarker renderer={routeStops} key={h.from} center={at(h.from)} radius={4} {...click(h.from)} pathOptions={{ color: casing, weight: 2, fillColor: '#fff', fillOpacity: 1 }} />
         ))}
         {[...new Set(changes)].map((id) => (
-          <CircleMarker key={`x-${id}`} center={at(id)} radius={10} {...click(id)} pathOptions={{ color: '#f59e0b', weight: 5, fillColor: '#fff', fillOpacity: 1 }}>
+          <CircleMarker renderer={routeStops} key={`x-${id}`} center={at(id)} radius={10} {...click(id)} pathOptions={{ color: '#f59e0b', weight: 5, fillColor: '#fff', fillOpacity: 1 }}>
             <Tooltip permanent direction="right" offset={[8, 0]}><span className="label label-key" style={{ borderColor: '#f59e0b' }}>Change: {byId.get(id)!.name}</span></Tooltip>
           </CircleMarker>
         ))}
         {flag(start, '#16a34a', 'Start')}
         {flag(end, '#dc2626', 'End')}
-      </Pane>
+      </>
     </>
   );
 }
+
+export default memo(RouteLayer);

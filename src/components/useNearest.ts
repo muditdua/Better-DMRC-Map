@@ -6,7 +6,7 @@ import { nearestOperational } from '@/lib/nearest';
 const MESSAGES: Record<number, string> = {
   1: 'Location permission denied. Allow location for this site in the browser, and check that location is on for the browser in your device settings.',
   2: 'Your position is unavailable. Turn on device location services or Wi-Fi and try again.',
-  3: 'Timed out while finding your location. Please try again.',
+  3: 'Timed out — check that Location Services are enabled on your device and try again.',
 };
 
 export function useNearest(onFound: (station: Station) => void) {
@@ -23,7 +23,7 @@ export function useNearest(onFound: (station: Station) => void) {
     setStatus('Waiting for your location…');
     // The browser's own timeout does not start until the permission prompt is answered.
     clearTimeout(watchdog.current);
-    watchdog.current = setTimeout(() => fail('No response yet. Check for a location permission prompt, then try again.'), 20000);
+    watchdog.current = setTimeout(() => fail('No response yet. Check for a location permission prompt, then try again.'), 30000); // longer than the browser timeout below
     try {
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
@@ -38,7 +38,7 @@ export function useNearest(onFound: (station: Station) => void) {
           console.warn('Geolocation failed:', error.code, error.message);
           fail(MESSAGES[error.code] ?? `Could not get your location: ${error.message}`);
         },
-        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 },
       );
     } catch (error) {
       console.warn('Geolocation failed:', error);

@@ -69,7 +69,7 @@ export default function MetroApp() {
     if (!query.from || !query.to || query.from === query.to) return null;
     const usable = query.planned ? edges : edges.filter((e) => e.status === 'operational');
     return findRoute(usable, query.from, query.to, query.fewest ? 1000 : 5);
-  }, [query]);
+  }, [query.from, query.to, query.fewest, query.planned]);
   // The card closes itself if its station is hidden by the layer toggles.
   const s = stations.find((x) => x.id === selected && x.lineIds.some((l) => layers.lines[l]) && layers.status[x.status]);
   return (
