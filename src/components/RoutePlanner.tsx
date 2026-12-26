@@ -23,18 +23,24 @@ function termini(hop: Hop, planned: boolean, seen = new Set([hop.from])): string
   return next.length ? next.flatMap((n) => termini(n, planned, seen)) : [hop.to];
 }
 
-function Picker({ label, id, set }: { label: string; id: string; set: (id: string) => void }) {
-  const [text, setText] = useState(name(id));
-  const [last, setLast] = useState(id);
-  if (id !== last) { setLast(id); setText(name(id)); }
+function Picker({ label, text, onText }: { label: string; text: string; onText: (text: string, id: string) => void }) {
   return (
     <input list="stations" placeholder={label} aria-label={label} value={text} className="field"
-      onChange={(e) => {
-        setText(e.target.value);
-        const match = stations.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase())?.id ?? '';
-        setLast(match); set(match);
-      }} />
+      onChange={(e) => onText(e.target.value, stations.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase())?.id ?? '')} />
   );
+}
+
+// Text lives beside the station id so Swap can exchange both, including half-typed text.
+function useFields(query: Query) {
+  const [fields, setFields] = useState({ from: { id: query.from, text: name(query.from) }, to: { id: query.to, text: name(query.to) } });
+  const stale = (k: 'from' | 'to') => query[k] !== fields[k].id;
+  if (stale('from') || stale('to')) {
+    setFields({
+      from: stale('from') ? { id: query.from, text: name(query.from) } : fields.from,
+      to: stale('to') ? { id: query.to, text: name(query.to) } : fields.to,
+    });
+  }
+  return [fields, setFields] as const;
 }
 
 type Trip = { from: string; to: string };
@@ -65,6 +71,17 @@ export default function RoutePlanner({ query, onChange, onLocate, route, open, s
     onChange((q) => ({ ...q, from: station.id }));
     onLocate(station);
   });
+  const [fields, setFields] = useFields(query);
+  const [turns, setTurns] = useState(0);
+  const type = (k: 'from' | 'to') => (text: string, id: string) => {
+    setFields((f) => ({ ...f, [k]: { id, text } }));
+    onChange((q) => ({ ...q, [k]: id }));
+  };
+  const swap = () => {
+    setTurns((n) => n + 1);
+    setFields((f) => ({ from: f.to, to: f.from }));
+    onChange((q) => ({ ...q, from: q.to, to: q.from }));
+  };
   const legs: Hop[][] = [];
   for (const h of route ?? []) {
     const leg = legs.at(-1);
@@ -94,10 +111,10 @@ export default function RoutePlanner({ query, onChange, onLocate, route, open, s
           {route && <button className="field" aria-pressed={isSaved} onClick={toggle}>{isSaved ? '★ Saved (tap to remove)' : '☆ Save this route'}</button>}
           {(query.from || query.to) && <button className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
           <datalist id="stations">{stations.map((s) => <option key={s.id} value={s.name} />)}</datalist>
-          <Picker label="From" id={query.from} set={(from) => onChange({ ...query, from })} />
-          <Picker label="To" id={query.to} set={(to) => onChange({ ...query, to })} />
+          <Picker label="From" text={fields.from.text} onText={type('from')} />
+          <Picker label="To" text={fields.to.text} onText={type('to')} />
           <div className="flex gap-2">
-            <button className="field flex justify-center gap-1" onClick={() => onChange({ ...query, from: query.to, to: query.from })}><ArrowUpDown size={16} />Swap</button>
+            <button type="button" className="field flex justify-center gap-1" onClick={swap}><ArrowUpDown size={16} className="transition-transform duration-200" style={{ rotate: `${turns * 180}deg` }} />Swap</button>
             <button type="button" className="field flex justify-center gap-1 disabled:opacity-60" onClick={locate} disabled={locating}><LocateFixed size={16} className={locating ? 'animate-pulse' : ''} />{locating ? 'Locating...' : 'Nearest'}</button>
           </div>
           {status && <p role="status" className="text-xs">{status}</p>}

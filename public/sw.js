@@ -1,5 +1,7 @@
 // Offline support. Bump VERSION to discard old app caches.
-const VERSION = 'v2';
+const VERSION = 'v3';
+// On local addresses file names can stay the same while the code changes, so always ask the server first.
+const LOCAL = /^(localhost$|127\.|10\.|100\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(self.location.hostname);
 const SHELL = `metro-shell-${VERSION}`;
 const STATIC = `metro-static-${VERSION}`;
 const TILES = 'metro-tiles-v1';
@@ -34,10 +36,15 @@ async function navigate(request) {
 async function cacheFirst(request) {
   const cache = await caches.open(STATIC);
   const hit = await cache.match(request);
-  if (hit) return hit;
-  const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
-  return response;
+  if (hit && !LOCAL) return hit;
+  try {
+    const response = await fetch(request);
+    if (response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    if (hit) return hit; // offline
+    throw error;
+  }
 }
 
 async function trim(cache) {

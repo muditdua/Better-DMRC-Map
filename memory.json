@@ -48,7 +48,8 @@
     "public/sw.js (offline cache)",
     "components/{ServiceWorkerRegistrar,OfflineBanner}.tsx",
     "/sw.js headers in next.config.ts",
-    "Nearest button fix: lib/nearest.ts, components/useNearest.ts, map pan to located station"
+    "Nearest button fix: lib/nearest.ts, components/useNearest.ts, map pan to located station",
+    "Fixed stale service worker on local addresses; Swap swaps typed text; button hover/press feedback"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
@@ -102,7 +103,8 @@
     "Golden Line: 12 new positions are hand estimates; checked Dec 2026, not yet open. Planned corridors need a real coordinate source.",
     "Rapid Metro Gurugram added at user request (overrides the original exclusion). Fare not included; colour is a placeholder.",
     "Service worker registers only in production. Tiles use crossOrigin=anonymous; bump VERSION in sw.js (and the cache name in the registrar) to reset app caches.",
-    "Nearest searches all operational stations regardless of layer filters."
+    "Nearest searches all operational stations regardless of layer filters.",
+    "sw.js is network-first for static files on local addresses; dev unregisters any worker."
   ],
   "nextExactStep": "Deploy to Vercel, test on a phone, and replace approximate coordinates with verified ones.",
   "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply."
