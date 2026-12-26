@@ -1,6 +1,8 @@
 'use client';
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import type { Station } from '@/data/types';
+import { useNearest } from './useNearest';
 import { load, save } from '@/lib/storage';
 import { edges } from '@/data/edges';
 import { lines } from '@/data/lines';
@@ -54,18 +56,15 @@ function useTrips(query: Query, found: boolean) {
   return { chips, isSaved, toggle, starred: (t: Trip) => trips.saved.some((s) => same(s, t)) };
 }
 
-type Props = { query: Query; onChange: (q: Query) => void; route: Hop[] | null; open: boolean; setOpen: (v: boolean) => void };
+type Props = { query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; open: boolean; setOpen: (v: boolean) => void };
 
-export default function RoutePlanner({ query, onChange, route, open, setOpen }: Props) {
+export default function RoutePlanner({ query, onChange, onLocate, route, open, setOpen }: Props) {
   const { chips, isSaved, toggle, starred } = useTrips(query, !!route);
-  const [error, setError] = useState('');
-  const nearest = () => navigator.geolocation?.getCurrentPosition(
-    ({ coords }) => {
-      const d = (s: { lat: number; lng: number }) => Math.hypot(s.lat - coords.latitude, (s.lng - coords.longitude) * 0.88);
-      onChange({ ...query, from: stations.filter((s) => query.planned || s.status === 'operational').sort((a, b) => d(a) - d(b))[0].id });
-    },
-    () => setError('Could not get your location.'),
-  );
+  // Functional update: the reply can arrive after other fields have changed.
+  const { locate, locating, status } = useNearest((station) => {
+    onChange((q) => ({ ...q, from: station.id }));
+    onLocate(station);
+  });
   const legs: Hop[][] = [];
   for (const h of route ?? []) {
     const leg = legs.at(-1);
@@ -99,15 +98,15 @@ export default function RoutePlanner({ query, onChange, route, open, setOpen }: 
           <Picker label="To" id={query.to} set={(to) => onChange({ ...query, to })} />
           <div className="flex gap-2">
             <button className="field flex justify-center gap-1" onClick={() => onChange({ ...query, from: query.to, to: query.from })}><ArrowUpDown size={16} />Swap</button>
-            <button className="field flex justify-center gap-1" onClick={nearest}><LocateFixed size={16} />Nearest</button>
+            <button type="button" className="field flex justify-center gap-1 disabled:opacity-60" onClick={locate} disabled={locating}><LocateFixed size={16} className={locating ? 'animate-pulse' : ''} />{locating ? 'Locating...' : 'Nearest'}</button>
           </div>
+          {status && <p role="status" className="text-xs">{status}</p>}
           <select className="field" value={String(query.fewest)} onChange={(e) => onChange({ ...query, fewest: e.target.value === 'true' })}>
             <option value="false">Fastest route</option><option value="true">Minimum interchanges</option>
           </select>
           <select className="field" value={String(query.planned)} onChange={(e) => onChange({ ...query, planned: e.target.value === 'true' })}>
             <option value="false">Operational only</option><option value="true">Include under construction / planned</option>
           </select>
-          {error && <p>{error}</p>}
           {query.from && query.to && query.from !== query.to && !route && <p>No route in the data loaded so far.</p>}
           {legs.length > 0 && (
             <>

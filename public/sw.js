@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION to discard old app caches.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `metro-shell-${VERSION}`;
 const STATIC = `metro-static-${VERSION}`;
 const TILES = 'metro-tiles-v1';

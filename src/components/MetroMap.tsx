@@ -32,6 +32,18 @@ function paddingFor(el: HTMLElement): [number, number] {
   return [(el.clientWidth - Math.min(view.clientWidth, el.clientWidth)) / 2 + 60, (el.clientHeight - Math.min(view.clientHeight, el.clientHeight)) / 2 + 60];
 }
 
+// Pan to a located station. On phones, aim high so the open drawer does not cover it.
+function FocusStation({ focus }: { focus: { lat: number; lng: number } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!focus) return;
+    const zoom = Math.max(map.getZoom(), 14);
+    const lift = window.innerWidth < 768 ? map.getSize().y * 0.3 : 0;
+    map.flyTo(map.unproject(map.project([focus.lat, focus.lng], zoom).add([0, lift]), zoom), zoom);
+  }, [focus, map]);
+  return null;
+}
+
 function FitRoute({ route }: { route: Hop[] | null }) {
   // A rotated map is larger than the screen, so pad by the hidden margin too.
   const map = useMap();
@@ -78,7 +90,9 @@ function Markers({ layers, angle, route, onSelect }: { layers: Layers; angle: nu
   });
 }
 
-export default function MetroMap({ layers, route, onSelect }: { layers: Layers; route: Hop[] | null; onSelect: (id: string) => void }) {
+type Props = { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; onSelect: (id: string) => void };
+
+export default function MetroMap({ layers, route, focus, onSelect }: Props) {
   const t = tiles(layers.dark);
   const path = (from: string, to: string) => [byId.get(from)!, byId.get(to)!].map((s) => [s.lat, s.lng] as [number, number]);
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
@@ -119,6 +133,7 @@ export default function MetroMap({ layers, route, onSelect }: { layers: Layers; 
       {route && route.length > 0 && <RouteLayer route={route} dark={layers.dark} onSelect={onSelect} />}
       <Markers layers={layers} angle={angle} route={route} onSelect={onSelect} />
       <FitRoute route={route} />
+      <FocusStation focus={focus} />
       <FitNetwork tick={fit} layers={layers} />
     </MapContainer>
     </div>

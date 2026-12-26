@@ -15,6 +15,7 @@ export default function MetroApp() {
   const [layers, setLayers] = useState(defaultLayers);
   const [query, setQuery] = useState<Query>({ from: '', to: '', fewest: false, planned: false });
   const [selected, setSelected] = useState('');
+  const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
   const [open, setOpen] = useState({ layers: false, route: false });
   const [ready, setReady] = useState(false);
   // On phones only one drawer is open at a time.
@@ -73,8 +74,9 @@ export default function MetroApp() {
   const s = stations.find((x) => x.id === selected && x.lineIds.some((l) => layers.lines[l]) && layers.status[x.status]);
   return (
     <main className={`relative h-dvh w-full ${layers.dark ? 'dark-ui' : ''}`}>
-      <MetroMap layers={layers} route={route} onSelect={setSelected} />
-      <RoutePlanner open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route} />
+      <MetroMap focus={focus} layers={layers} route={route} onSelect={setSelected} />
+      <RoutePlanner open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route}
+        onLocate={({ lat, lng }) => { if (!query.to) setFocus({ lat, lng }); }} />
       {route && (
         <button className="panel absolute left-3 top-3 z-[900] px-4 py-2 text-sm font-semibold md:left-1/2 md:-translate-x-1/2"
           onClick={() => setQuery((q) => ({ ...q, from: '', to: '' }))}>✕ Clear route</button>

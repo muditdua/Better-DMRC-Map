@@ -11,7 +11,7 @@ export default function ServiceWorkerRegistrar() {
         // Files loaded before the worker took control would otherwise be missing on the first offline visit.
         const loaded = performance.getEntriesByType('resource').map((e) => e.name)
           .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
-        const cache = await caches.open('metro-static-v1'); // same name as STATIC in sw.js
+        const cache = await caches.open('metro-static-v2'); // same name as STATIC in sw.js
         await Promise.all([...new Set(loaded)].map((u) => cache.add(u).catch(() => {})));
       } catch {
         // Offline support is optional; the app works without it.
