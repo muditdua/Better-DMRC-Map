@@ -53,11 +53,19 @@ function FocusStation({ focus }: { focus: { lat: number; lng: number } | null })
   return null;
 }
 
+// On wide screens keep the route clear of the planner (left) and the route card (right).
+function fitOptions(el: HTMLElement) {
+  const rotated = el.clientWidth > window.innerWidth;
+  if (rotated || window.innerWidth < 1000) return { padding: paddingFor(el) };
+  const left = document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0;
+  return { paddingTopLeft: [left + 40, 60] as [number, number], paddingBottomRight: [360, 40] as [number, number] };
+}
+
 function FitRoute({ route }: { route: Hop[] | null }) {
   // A rotated map is larger than the screen, so pad by the hidden margin too.
   const map = useMap();
   useEffect(() => {
-    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), { padding: paddingFor(map.getContainer()) });
+    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), fitOptions(map.getContainer()));
   }, [route, map]);
   return null;
 }

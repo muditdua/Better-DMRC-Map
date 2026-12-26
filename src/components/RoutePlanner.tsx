@@ -1,30 +1,16 @@
 'use client';
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
-import { Fragment, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
+import RouteCard from './RouteCard';
+import { useIsDesktop } from './useIsDesktop';
 import { useNearest } from './useNearest';
 import { load, save } from '@/lib/storage';
-import { edges } from '@/data/edges';
-import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
-import { isChange, type Hop } from '@/lib/dijkstra';
-import { fareBreakdown, rupees, type Ticket } from '@/lib/fare';
-import { CROWDED, transferAt } from '@/lib/transfers';
-import { changeCount, summaryText, tripStats } from '@/lib/trip';
-import ShareButton from './ShareButton';
+import type { Hop } from '@/lib/dijkstra';
 
 export interface Query { from: string; to: string; fewest: boolean; planned: boolean; avoid: boolean }
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? '';
-
-// Follow the track onward from the last hop. A branching line can give two termini.
-function termini(hop: Hop, planned: boolean, seen = new Set([hop.from])): string[] {
-  seen.add(hop.to);
-  const next = edges
-    .filter((e) => e.lineId === hop.edge.lineId && !(e.oneWay && e.to === hop.to) && (planned || e.status === 'operational') && (e.from === hop.to || e.to === hop.to))
-    .map((edge) => ({ from: hop.to, to: edge.from === hop.to ? edge.to : edge.from, edge }))
-    .filter((n) => !seen.has(n.to) && !isChange(hop, n));
-  return next.length ? next.flatMap((n) => termini(n, planned, seen)) : [hop.to];
-}
 
 function Picker({ label, text, onText }: { label: string; text: string; onText: (text: string, id: string) => void }) {
   return (
@@ -85,32 +71,40 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
     setFields((f) => ({ from: f.to, to: f.from }));
     onChange((q) => ({ ...q, from: q.to, to: q.from }));
   };
-  const [ticket, setTicket] = useState<Ticket>('token');
-  const stats = route ? tripStats(route) : null;
-  const fare = stats && stats.km > 0 ? fareBreakdown(stats.km) : null;
-  const differ = !!options?.fastest && !!options.fewest && options.fastest.map((h) => h.to).join() !== options.fewest.map((h) => h.to).join();
-  const crowded = stats?.changes.filter((id) => CROWDED.has(id)) ?? [];
+  const desktop = useIsDesktop();
+  const [view, setView] = useState<'edit' | 'directions'>('edit');
+  const [had, setHad] = useState(false);
+  // On phones, jump to the directions when a route first appears.
+  if (!!route !== had) { setHad(!!route); setView(route ? 'directions' : 'edit'); }
+  const card = route && (
+    <RouteCard query={query} onChange={onChange} route={route} options={options} isSaved={isSaved} onToggleSaved={toggle} />
+  );
+  const directions = !desktop && !!route && view === 'directions';
+
   return (
-    !open ? (
-      <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
-    ) : (
-    <div className="panel sheet text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[90dvh] md:w-80">
-      <button className="w-full text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
-        <div className="mt-2 space-y-2">
-          {chips.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {chips.map((t) => (
-                <button key={`${t.from}-${t.to}`} className="rounded-full border border-current/30 px-2 py-0.5 text-xs" onClick={() => onChange({ ...query, ...t })}>
-                  {starred(t) ? '★ ' : ''}{name(t.from)} → {name(t.to)}
-                </button>
+    <>
+      {!open ? (
+        <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
+      ) : (
+        <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-80">
+          <button className="w-full shrink-0 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
+          {!desktop && route && (
+            <div className="mt-2 flex shrink-0 rounded-full border border-current/30 p-0.5">
+              {([['edit', 'Edit route'], ['directions', 'Directions']] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+                  className={`flex-1 rounded-full py-1 ${view === key ? 'bg-blue-600 font-semibold text-white' : ''}`}>{label}</button>
               ))}
             </div>
           )}
-          {(query.from || query.to) && (
-            <div className="flex flex-wrap gap-2 [&>button]:w-auto [&>button]:flex-1">
-              {route && <button className="field" aria-pressed={isSaved} onClick={toggle}>{isSaved ? '★ Saved' : '☆ Save'}</button>}
-              {stats && <ShareButton text={summaryText(query.from, query.to, stats, fare, name)} />}
-              <button className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>
+          {/* Inputs stay mounted while hidden, so typed text and location status survive. */}
+          <div className={`scroll-thin mt-2 min-h-0 space-y-2 overflow-y-auto ${directions ? 'hidden' : ''}`}>
+          {chips.length > 0 && (
+            <div className="scroll-thin flex flex-nowrap gap-1 overflow-x-auto whitespace-nowrap pb-1">
+              {chips.map((t) => (
+                <button key={`${t.from}-${t.to}`} type="button" className="shrink-0 rounded-full border border-current/30 px-2 py-0.5 text-xs" onClick={() => onChange({ ...query, ...t })}>
+                  {starred(t) ? '★ ' : ''}{name(t.from)} → {name(t.to)}
+                </button>
+              ))}
             </div>
           )}
           <datalist id="stations">{stations.map((s) => <option key={s.id} value={s.name} />)}</datalist>
@@ -132,64 +126,16 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
             Avoid crowded interchanges
           </label>
           {query.from && query.to && query.from !== query.to && !route && <p>No route in the data loaded so far.</p>}
-          {stats && (
-            <>
-              {differ && (
-                <div className="flex gap-1">
-                  {([[false, 'Fastest', options!.fastest!], [true, 'Fewest changes', options!.fewest!]] as const).map(([fewest, label, path]) => {
-                    const s = tripStats(path);
-                    return (
-                      <button key={label} aria-pressed={query.fewest === fewest} onClick={() => onChange({ ...query, fewest })}
-                        className={`field text-xs ${query.fewest === fewest ? 'border-2 !border-blue-500 font-semibold' : ''}`}>
-                        {label} · {s.minutes} min ({changeCount(s.changes.length)})
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              <p className="font-semibold">About {stats.minutes} min{fare && ` · about ${rupees(fare[ticket])}`} · {changeCount(stats.changes.length)}</p>
-              {fare && (
-                <div>
-                  <div className="flex gap-1">
-                    {([['token', 'Token'], ['card', 'Smart Card'], ['offPeak', 'Off-peak']] as const).map(([key, label]) => (
-                      <button key={key} aria-pressed={ticket === key} onClick={() => setTicket(key)}
-                        className={`field text-xs ${ticket === key ? 'border-2 !border-blue-500 font-semibold' : ''}`}>
-                        {label}<br />{rupees(fare[key])}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs opacity-70">Off-peak: Smart Card before 8 am, 12–5 pm and after 9 pm, Mon–Sat. Sunday fares apply automatically; national holidays are not detected.</p>
-                </div>
-              )}
-              {stats.separate.length > 0 && <p>Separate ticket for {stats.separate.join(' and ')} (fare not included).</p>}
-              {query.avoid && crowded.length > 0 && <p className="text-xs">No sensible way round {crowded.map(name).join(' and ')} for this trip.</p>}
-              {stats.legs.map((leg, i) => {
-                if (leg[0].edge.lineId === 'walk') {
-                  const walk = Math.round(leg.reduce((t, h) => t + h.edge.timeMinutes, 0));
-                  return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div></div>;
-                }
-                const before = stats.legs[i - 1];
-                const change = before && before[0].edge.lineId !== 'walk' ? transferAt(leg[0].from) : null;
-                const line = lines.find((l) => l.id === leg[0].edge.lineId);
-                // A ring has no terminus, so name the next stop to show the direction.
-                const onRing = leg.some((h) => h.edge.oneWay) || (line?.id === 'pink' && !leg.some((h) => [h.from, h.to].includes('gokulpuri')));
-                const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
-                return (
-                  <Fragment key={i}>
-                  {change && <p className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : 'opacity-70'}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`}</p>}
-                  <div className="border-l-4 pl-3" style={{ borderColor: line?.color }}>
-                    <b>{line?.name}</b> towards {towards}
-                    <div>Board: {name(leg[0].from)}</div>
-                    <div>{leg.length} stop(s)</div>
-                    <div>Alight: {name(leg.at(-1)!.to)}</div>
-                  </div>
-                  </Fragment>
-                );
-              })}
-            </>
-          )}
+          {!route && (query.from || query.to) && <button type="button" className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
+          </div>
+          {directions && <div className="mt-2 flex min-h-0 flex-col">{card}</div>}
         </div>
-    </div>
-    )
+      )}
+      {desktop && route && (
+        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm">
+          {card}
+        </aside>
+      )}
+    </>
   );
 }

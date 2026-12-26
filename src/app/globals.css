@@ -47,3 +47,6 @@ button:disabled { cursor: wait; }
 .leaflet-route-lines-pane svg, .leaflet-route-stops-pane svg { pointer-events: none; }
 /* Soft shadows over a moving map are costly on phones; use borders there instead. */
 @media (max-width: 767px) { .panel, .label, .offline-pill { box-shadow: none; border: 1px solid #8886; } }
+
+.sheet.split { display: flex; flex-direction: column; overflow: hidden; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #8887 transparent; }
