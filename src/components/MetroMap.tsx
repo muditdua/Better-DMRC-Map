@@ -1,0 +1,135 @@
+'use client';
+import 'leaflet/dist/leaflet.css';
+import { Maximize } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { lines } from '@/data/lines';
+import { stations } from '@/data/stations';
+import { edges } from '@/data/edges';
+import type { Station } from '@/data/types';
+import { placeLabels } from '@/lib/labels';
+import type { Hop } from '@/lib/dijkstra';
+import { tiles } from '@/lib/tiles';
+import type { Layers } from './LayerMenu';
+import RouteLayer, { keyStops } from './RouteLayer';
+import Rotator from './Rotator';
+
+const byId = new Map(stations.map((s) => [s.id, s]));
+const dash = { operational: undefined, under_construction: '10 8', planned: '2 8' };
+
+function FitNetwork({ tick, layers }: { tick: number; layers: Layers }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!tick) return;
+    const shown = stations.filter((s) => isVisible(s, layers));
+    map.flyToBounds((shown.length ? shown : stations).map((s) => [s.lat, s.lng] as [number, number]), { padding: [30, 30] });
+  }, [tick]); // only when the button is pressed
+  return null;
+}
+
+function paddingFor(el: HTMLElement): [number, number] {
+  const view = el.closest('.map-frame')!;
+  return [(el.clientWidth - Math.min(view.clientWidth, el.clientWidth)) / 2 + 60, (el.clientHeight - Math.min(view.clientHeight, el.clientHeight)) / 2 + 60];
+}
+
+function FitRoute({ route }: { route: Hop[] | null }) {
+  // A rotated map is larger than the screen, so pad by the hidden margin too.
+  const map = useMap();
+  useEffect(() => {
+    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), { padding: paddingFor(map.getContainer()) });
+  }, [route, map]);
+  return null;
+}
+
+// Stations at the end of a line get label priority after interchanges.
+const degree = new Map<string, number>();
+for (const e of edges) for (const id of [e.from, e.to]) degree.set(id, (degree.get(id) ?? 0) + 1);
+const lineEnds = new Set([...degree].filter(([, n]) => n === 1).map(([id]) => id));
+
+export const isVisible = (s: Station, layers: Layers) => layers.status[s.status] && s.lineIds.some((l) => layers.lines[l]);
+
+function Markers({ layers, angle, route, onSelect }: { layers: Layers; angle: number; route: Hop[] | null; onSelect: (id: string) => void }) {
+  // With a route active, everything off it fades; start, end and change labels come from RouteLayer.
+  const onRoute = new Set(route?.flatMap((h) => [h.from, h.to]));
+  const stops = route?.length ? keyStops(route) : null;
+  const keyIds = new Set(stops ? [stops.start, stops.end, ...stops.changes] : []);
+  const [zoom, setZoom] = useState(12);
+  useMapEvents({ zoomend: (e) => setZoom(e.target.getZoom()), click: () => onSelect('') });
+  const visible = useMemo(() => stations.filter((s) => isVisible(s, layers)), [layers]);
+  const labelled = useMemo(() => {
+    const wanted = visible.filter((s) =>
+      s.status !== 'operational' ? layers.labels.planned && (layers.labels.all || zoom >= 13)
+      : s.isInterchange ? layers.labels.interchange
+      : layers.labels.station && (layers.labels.all || zoom >= 11));
+    // "Always show all" skips overlap hiding too.
+    if (layers.labels.all) return new Set(wanted.map((s) => s.id));
+    return placeLabels(wanted, zoom, angle, lineEnds);
+  }, [visible, layers, zoom, angle]);
+  return visible.map((s) => {
+    const color = lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color;
+    const dim = !!route && !onRoute.has(s.id);
+    return (
+      <CircleMarker key={s.id} center={[s.lat, s.lng]} radius={s.isInterchange ? 7 : 5}
+        pathOptions={{ color: s.isInterchange ? (layers.dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? 0.18 : 1, opacity: dim ? 0.18 : 1, weight: 3 }}
+        bubblingMouseEvents={false} eventHandlers={{ click: () => onSelect(s.id) }}>
+        {labelled.has(s.id) && !keyIds.has(s.id) && <Tooltip permanent direction="right"><span className={`label ${zoom < 13 ? 'label-small' : ''} ${dim ? 'label-dim' : ''}`}>{s.name}</span></Tooltip>}
+      </CircleMarker>
+    );
+  });
+}
+
+export default function MetroMap({ layers, route, onSelect }: { layers: Layers; route: Hop[] | null; onSelect: (id: string) => void }) {
+  const t = tiles(layers.dark);
+  const path = (from: string, to: string) => [byId.get(from)!, byId.get(to)!].map((s) => [s.lat, s.lng] as [number, number]);
+  // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
+  const [angle, setAngle] = useState(0);
+  const [fit, setFit] = useState(0);
+  const shown = ((angle % 360) + 360) % 360;
+  const frame = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = frame.current!;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.deltaY) setAngle((a) => a + Math.sign(e.deltaY) * 5);
+    };
+    el.addEventListener('wheel', wheel, { passive: false, capture: true });
+    return () => el.removeEventListener('wheel', wheel, { capture: true });
+  }, []);
+
+  const size = shown ? '142vmax' : '100%';
+  return (
+    <div ref={frame} className={`map-frame relative h-full w-full overflow-hidden ${layers.basemap ? '' : 'no-basemap'}`}>
+    <div className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
+    <MapContainer center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
+      <Rotator angle={angle} />
+      {layers.basemap && <TileLayer key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
+      {edges.map((e) => {
+        const line = lines.find((l) => l.id === e.lineId);
+        if (e.lineId === 'walk') {
+          if (!isVisible(byId.get(e.from)!, layers) && !isVisible(byId.get(e.to)!, layers)) return null;
+          return <Polyline key={`${e.from}-${e.to}-walk`} positions={path(e.from, e.to)} pathOptions={{ color: '#888', weight: 3, dashArray: '2 6', opacity: route ? 0.18 : 1 }} />;
+        }
+        if (!line || !layers.lines[line.id] || !layers.status[e.status]) return null;
+        return <Polyline key={`${e.from}-${e.to}-${e.lineId}`} positions={path(e.from, e.to)}
+          pathOptions={{ color: line.color, weight: 5, opacity: route ? 0.18 : 1, dashArray: dash[e.status] }} />;
+      })}
+      {route && route.length > 0 && <RouteLayer route={route} dark={layers.dark} onSelect={onSelect} />}
+      <Markers layers={layers} angle={angle} route={route} onSelect={onSelect} />
+      <FitRoute route={route} />
+      <FitNetwork tick={fit} layers={layers} />
+    </MapContainer>
+    </div>
+    <button className="panel absolute right-3 top-16 z-[900] p-2" aria-label="Fit whole network" title="Fit whole network"
+      onClick={() => { setAngle(Math.round(angle / 360) * 360); setFit(fit + 1); }}><Maximize size={18} /></button>
+    {shown !== 0 && (
+      <button className="panel absolute right-3 top-28 z-[900] px-3 py-2 text-sm" onClick={() => setAngle(Math.round(angle / 360) * 360)}>
+        {shown}° · Reset rotation (0°)
+      </button>
+    )}
+    {layers.basemap && <div className="panel absolute bottom-0 right-0 z-[900] px-1 text-[10px]" dangerouslySetInnerHTML={{ __html: t.attribution }} />}
+    </div>
+  );
+}
