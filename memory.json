@@ -53,7 +53,8 @@
     "Performance pass: canvas network (lib/renderers.ts), memoised map layers; Nearest timeout 20 s",
     "Fit network fix",
     "Share button, route tabs, fare breakdown, transfer hints, avoid-crowds (lib/{transfers,trip,fare}.ts, ShareButton.tsx)",
-    "tests/routes.test.ts (npm run test:routes)"
+    "tests/routes.test.ts (npm run test:routes)",
+    "Split inspector: RoutePlanner.tsx (inputs), RouteCard.tsx (route output), useIsDesktop.ts; mobile Edit/Directions views"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
@@ -110,7 +111,8 @@
     "Nearest searches all operational stations regardless of layer filters.",
     "sw.js is network-first for static files on local addresses; dev unregisters any worker.",
     "Network and stations render on canvas; active route stays SVG. Rotator overrides mouseEventToContainerPoint while rotated.",
-    "Total time includes transfer walk (estimate) plus 3 min wait per change. Crowded hubs: Rajiv Chowk, Kashmere Gate."
+    "Total time includes transfer walk (estimate) plus 3 min wait per change. Crowded hubs: Rajiv Chowk, Kashmere Gate.",
+    "Desktop (>=768px): route card docked right at top-40, below Layers, fit and reset-rotation controls."
   ],
   "nextExactStep": "Deploy to Vercel, test on a phone, and replace approximate coordinates with verified ones.",
   "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply."
