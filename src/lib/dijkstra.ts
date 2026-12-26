@@ -1,4 +1,5 @@
 import type { Edge } from '@/data/types';
+import { CROWDED, WAIT_MINUTES, transferAt } from './transfers';
 
 export interface Hop { from: string; to: string; edge: Edge }
 
@@ -11,8 +12,16 @@ export function isChange(a: Hop, b: Hop): boolean {
   return a.to === 'yamuna-bank' && a.edge.branch !== b.edge.branch && [a.from, b.to].includes('akshardham');
 }
 
+/** Extra minutes for getting from one hop onto the next. A walk edge already carries its own time. */
+export function transferMinutes(prev: Hop | undefined, hop: Hop): number {
+  if (!prev || hop.edge.lineId === 'walk' || !isChange(prev, hop)) return 0;
+  return (prev.edge.lineId === 'walk' ? 0 : transferAt(hop.from).minutes) + WAIT_MINUTES;
+}
+
+export interface RouteOptions { fewest?: boolean; avoidCrowds?: boolean }
+
 // State is (station, line) so that changing line can be penalised.
-export function findRoute(edges: Edge[], start: string, end: string, penalty: number): Hop[] | null {
+export function findRoute(edges: Edge[], start: string, end: string, { fewest = false, avoidCrowds = false }: RouteOptions = {}): Hop[] | null {
   const adj = new Map<string, Hop[]>();
   for (const edge of edges)
     for (const [from, to] of edge.oneWay ? [[edge.from, edge.to]] : [[edge.from, edge.to], [edge.to, edge.from]]) {
@@ -33,8 +42,11 @@ export function findRoute(edges: Edge[], start: string, end: string, penalty: nu
     seen.add(key);
     for (const hop of adj.get(s.at) ?? []) {
       if (prev && hop.to === prev.from) continue; // no doubling back to dodge a change
-      const change = prev && hop.edge.lineId !== 'walk' && isChange(prev, hop) ? penalty : 0;
-      queue.push({ at: hop.to, cost: s.cost + hop.edge.timeMinutes + change, path: [...s.path, hop] });
+      const transfer = transferMinutes(prev, hop);
+      let extra = transfer + (fewest && transfer ? 1000 : 0);
+      // Changing at a busy hub costs a lot, riding through it a little.
+      if (avoidCrowds && CROWDED.has(hop.from) && prev) extra += transfer ? 15 : 3;
+      queue.push({ at: hop.to, cost: s.cost + hop.edge.timeMinutes + extra, path: [...s.path, hop] });
     }
   }
   return null;

@@ -1,6 +1,6 @@
 'use client';
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { Fragment, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
 import { useNearest } from './useNearest';
 import { load, save } from '@/lib/storage';
@@ -8,9 +8,12 @@ import { edges } from '@/data/edges';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { isChange, type Hop } from '@/lib/dijkstra';
-import { estimateFare } from '@/lib/fare';
+import { fareBreakdown, rupees, type Ticket } from '@/lib/fare';
+import { CROWDED, transferAt } from '@/lib/transfers';
+import { changeCount, summaryText, tripStats } from '@/lib/trip';
+import ShareButton from './ShareButton';
 
-export interface Query { from: string; to: string; fewest: boolean; planned: boolean }
+export interface Query { from: string; to: string; fewest: boolean; planned: boolean; avoid: boolean }
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? '';
 
 // Follow the track onward from the last hop. A branching line can give two termini.
@@ -62,9 +65,9 @@ function useTrips(query: Query, found: boolean) {
   return { chips, isSaved, toggle, starred: (t: Trip) => trips.saved.some((s) => same(s, t)) };
 }
 
-type Props = { query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; open: boolean; setOpen: (v: boolean) => void };
+type Props = { query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; options: { fastest: Hop[] | null; fewest: Hop[] | null } | null; open: boolean; setOpen: (v: boolean) => void };
 
-export default function RoutePlanner({ query, onChange, onLocate, route, open, setOpen }: Props) {
+export default function RoutePlanner({ query, onChange, onLocate, route, options, open, setOpen }: Props) {
   const { chips, isSaved, toggle, starred } = useTrips(query, !!route);
   // Functional update: the reply can arrive after other fields have changed.
   const { locate, locating, status } = useNearest((station) => {
@@ -82,16 +85,11 @@ export default function RoutePlanner({ query, onChange, onLocate, route, open, s
     setFields((f) => ({ from: f.to, to: f.from }));
     onChange((q) => ({ ...q, from: q.to, to: q.from }));
   };
-  const legs: Hop[][] = [];
-  for (const h of route ?? []) {
-    const leg = legs.at(-1);
-    if (leg && !isChange(leg.at(-1)!, h)) leg.push(h); else legs.push([h]);
-  }
-  const minutes = Math.round((route ?? []).reduce((t, h) => t + h.edge.timeMinutes, 0));
-  // Walks are free; Aqua and Airport Express are ticketed separately.
-  const km = (route ?? []).filter((h) => !['walk', 'aqua', 'airport', 'rapid'].includes(h.edge.lineId)).reduce((t, h) => t + h.edge.distanceKm, 0);
-  const separate = ['airport', 'aqua', 'rapid'].filter((id) => route?.some((h) => h.edge.lineId === id)).map((id) => lines.find((l) => l.id === id)!.name);
-  const rides = legs.filter((leg) => leg[0].edge.lineId !== 'walk').length;
+  const [ticket, setTicket] = useState<Ticket>('token');
+  const stats = route ? tripStats(route) : null;
+  const fare = stats && stats.km > 0 ? fareBreakdown(stats.km) : null;
+  const differ = !!options?.fastest && !!options.fewest && options.fastest.map((h) => h.to).join() !== options.fewest.map((h) => h.to).join();
+  const crowded = stats?.changes.filter((id) => CROWDED.has(id)) ?? [];
   return (
     !open ? (
       <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
@@ -108,8 +106,13 @@ export default function RoutePlanner({ query, onChange, onLocate, route, open, s
               ))}
             </div>
           )}
-          {route && <button className="field" aria-pressed={isSaved} onClick={toggle}>{isSaved ? '★ Saved (tap to remove)' : '☆ Save this route'}</button>}
-          {(query.from || query.to) && <button className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
+          {(query.from || query.to) && (
+            <div className="flex flex-wrap gap-2 [&>button]:w-auto [&>button]:flex-1">
+              {route && <button className="field" aria-pressed={isSaved} onClick={toggle}>{isSaved ? '★ Saved' : '☆ Save'}</button>}
+              {stats && <ShareButton text={summaryText(query.from, query.to, stats, fare, name)} />}
+              <button className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>
+            </div>
+          )}
           <datalist id="stations">{stations.map((s) => <option key={s.id} value={s.name} />)}</datalist>
           <Picker label="From" text={fields.from.text} onText={type('from')} />
           <Picker label="To" text={fields.to.text} onText={type('to')} />
@@ -124,26 +127,63 @@ export default function RoutePlanner({ query, onChange, onLocate, route, open, s
           <select className="field" value={String(query.planned)} onChange={(e) => onChange({ ...query, planned: e.target.value === 'true' })}>
             <option value="false">Operational only</option><option value="true">Include under construction / planned</option>
           </select>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={query.avoid} onChange={(e) => onChange({ ...query, avoid: e.target.checked })} />
+            Avoid crowded interchanges
+          </label>
           {query.from && query.to && query.from !== query.to && !route && <p>No route in the data loaded so far.</p>}
-          {legs.length > 0 && (
+          {stats && (
             <>
-              <p className="font-semibold">About {minutes} min {km > 0 && ` · about ₹${estimateFare(km)}`} · {Math.max(rides - 1, 0)} interchange(s)</p>
-              {separate.length > 0 && <p>Separate ticket for {separate.join(' and ')} (fare not included).</p>}
-              {legs.map((leg, i) => {
+              {differ && (
+                <div className="flex gap-1">
+                  {([[false, 'Fastest', options!.fastest!], [true, 'Fewest changes', options!.fewest!]] as const).map(([fewest, label, path]) => {
+                    const s = tripStats(path);
+                    return (
+                      <button key={label} aria-pressed={query.fewest === fewest} onClick={() => onChange({ ...query, fewest })}
+                        className={`field text-xs ${query.fewest === fewest ? 'border-2 !border-blue-500 font-semibold' : ''}`}>
+                        {label} · {s.minutes} min ({changeCount(s.changes.length)})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="font-semibold">About {stats.minutes} min{fare && ` · about ${rupees(fare[ticket])}`} · {changeCount(stats.changes.length)}</p>
+              {fare && (
+                <div>
+                  <div className="flex gap-1">
+                    {([['token', 'Token'], ['card', 'Smart Card'], ['offPeak', 'Off-peak']] as const).map(([key, label]) => (
+                      <button key={key} aria-pressed={ticket === key} onClick={() => setTicket(key)}
+                        className={`field text-xs ${ticket === key ? 'border-2 !border-blue-500 font-semibold' : ''}`}>
+                        {label}<br />{rupees(fare[key])}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs opacity-70">Off-peak: Smart Card before 8 am, 12–5 pm and after 9 pm, Mon–Sat. Sunday fares apply automatically; national holidays are not detected.</p>
+                </div>
+              )}
+              {stats.separate.length > 0 && <p>Separate ticket for {stats.separate.join(' and ')} (fare not included).</p>}
+              {query.avoid && crowded.length > 0 && <p className="text-xs">No sensible way round {crowded.map(name).join(' and ')} for this trip.</p>}
+              {stats.legs.map((leg, i) => {
                 if (leg[0].edge.lineId === 'walk') {
-                  return <div key={i} className="border-l-4 border-dotted pl-3">Walk from {name(leg[0].from)} to {name(leg.at(-1)!.to)}</div>;
+                  const walk = Math.round(leg.reduce((t, h) => t + h.edge.timeMinutes, 0));
+                  return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div></div>;
                 }
+                const before = stats.legs[i - 1];
+                const change = before && before[0].edge.lineId !== 'walk' ? transferAt(leg[0].from) : null;
                 const line = lines.find((l) => l.id === leg[0].edge.lineId);
                 // A ring has no terminus, so name the next stop to show the direction.
                 const onRing = leg.some((h) => h.edge.oneWay) || (line?.id === 'pink' && !leg.some((h) => [h.from, h.to].includes('gokulpuri')));
                 const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
                 return (
-                  <div key={i} className="border-l-4 pl-3" style={{ borderColor: line?.color }}>
+                  <Fragment key={i}>
+                  {change && <p className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : 'opacity-70'}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`}</p>}
+                  <div className="border-l-4 pl-3" style={{ borderColor: line?.color }}>
                     <b>{line?.name}</b> towards {towards}
                     <div>Board: {name(leg[0].from)}</div>
                     <div>{leg.length} stop(s)</div>
                     <div>Alight: {name(leg.at(-1)!.to)}</div>
                   </div>
+                  </Fragment>
                 );
               })}
             </>

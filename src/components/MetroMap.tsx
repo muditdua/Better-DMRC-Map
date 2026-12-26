@@ -1,4 +1,5 @@
 'use client';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Maximize } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -22,8 +23,15 @@ function FitNetwork({ tick, layers }: { tick: number; layers: Layers }) {
   const map = useMap();
   useEffect(() => {
     if (!tick) return;
-    const shown = stations.filter((s) => isVisible(s, layers));
-    map.flyToBounds((shown.length ? shown : stations).map((s) => [s.lat, s.lng] as [number, number]), { padding: [30, 30] });
+    // Planned and under-construction stations would stretch the view, so only operational ones count.
+    const open = stations.filter((s) => s.status === 'operational');
+    const shown = open.filter((s) => isVisible(s, layers));
+    const bounds = L.latLngBounds((shown.length ? shown : open).map((s) => [s.lat, s.lng] as [number, number]));
+    // At least zoom 10, so the network fills a phone screen even if the far ends fall just outside.
+    const zoom = Math.min(12, Math.max(10, map.getBoundsZoom(bounds, false, L.point(48, 48))));
+    // On wide screens, shift the view so the open route panel does not cover the western end.
+    const panel = window.innerWidth >= 768 ? document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0 : 0;
+    map.flyTo(map.unproject(map.project(bounds.getCenter(), zoom).subtract([panel / 2, 0]), zoom), zoom);
   }, [tick]); // only when the button is pressed
   return null;
 }
@@ -157,7 +165,7 @@ function MetroMap({ layers, route, focus, onSelect }: Props) {
   return (
     <div ref={frame} className={`map-frame relative h-full w-full overflow-hidden ${layers.basemap ? '' : 'no-basemap'}`}>
     <div ref={spin} className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
-    <MapContainer center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
+    <MapContainer zoomSnap={0.25} center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
       <Rotator angle={angle} />
       {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
       <Network layers={layers} faded={!!route} />

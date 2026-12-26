@@ -13,7 +13,7 @@ const MetroMap = dynamic(() => import('./MetroMap'), { ssr: false, loading: () =
 
 export default function MetroApp() {
   const [layers, setLayers] = useState(defaultLayers);
-  const [query, setQuery] = useState<Query>({ from: '', to: '', fewest: false, planned: false });
+  const [query, setQuery] = useState<Query>({ from: '', to: '', fewest: false, planned: false, avoid: false });
   const [selected, setSelected] = useState('');
   const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
   const [open, setOpen] = useState({ layers: false, route: false });
@@ -24,7 +24,7 @@ export default function MetroApp() {
 
   // Read saved settings and the shared URL only after mount, so server and client HTML match.
   useEffect(() => {
-    const saved = load<{ layers?: Partial<typeof defaultLayers>; fewest?: boolean; planned?: boolean }>('metro-settings', {});
+    const saved = load<{ layers?: Partial<typeof defaultLayers>; fewest?: boolean; planned?: boolean; avoid?: boolean }>('metro-settings', {});
     const l = saved.layers ?? {};
     setLayers({ ...defaultLayers, ...l, lines: { ...defaultLayers.lines, ...l.lines }, status: { ...defaultLayers.status, ...l.status }, labels: { ...defaultLayers.labels, ...l.labels } });
     const url = new URLSearchParams(location.search);
@@ -35,6 +35,7 @@ export default function MetroApp() {
       from: shared ? from! : '', to: shared ? to! : '',
       fewest: shared ? url.get('mode') === 'minInterchanges' : !!saved.fewest,
       planned: shared ? url.get('planned') === '1' : !!saved.planned,
+      avoid: shared ? url.get('avoid') === '1' : !!saved.avoid,
     });
     if (window.innerWidth >= 768 || shared) setOpen({ layers: false, route: true });
     setReady(true);
@@ -42,9 +43,9 @@ export default function MetroApp() {
 
   useEffect(() => {
     if (!ready) return;
-    save('metro-settings', { layers, fewest: query.fewest, planned: query.planned });
+    save('metro-settings', { layers, fewest: query.fewest, planned: query.planned, avoid: query.avoid });
     const params = query.from && query.to
-      ? `?from=${query.from}&to=${query.to}&mode=${query.fewest ? 'minInterchanges' : 'fastest'}&planned=${query.planned ? 1 : 0}`
+      ? `?from=${query.from}&to=${query.to}&mode=${query.fewest ? 'minInterchanges' : 'fastest'}&planned=${query.planned ? 1 : 0}${query.avoid ? '&avoid=1' : ''}`
       : '';
     window.history.replaceState(null, '', location.pathname + params);
   }, [ready, layers, query]);
@@ -65,24 +66,27 @@ export default function MetroApp() {
     return () => window.removeEventListener('keydown', key);
   }, [selected, open]);
 
-  const route = useMemo(() => {
+  // Both variants are computed so they can be compared; switching tabs reuses them.
+  const options = useMemo(() => {
     if (!query.from || !query.to || query.from === query.to) return null;
     const usable = query.planned ? edges : edges.filter((e) => e.status === 'operational');
-    return findRoute(usable, query.from, query.to, query.fewest ? 1000 : 5);
-  }, [query.from, query.to, query.fewest, query.planned]);
+    const find = (fewest: boolean) => findRoute(usable, query.from, query.to, { fewest, avoidCrowds: query.avoid });
+    return { fastest: find(false), fewest: find(true) };
+  }, [query.from, query.to, query.planned, query.avoid]);
+  const route = (query.fewest ? options?.fewest : options?.fastest) ?? null;
   // The card closes itself if its station is hidden by the layer toggles.
   const s = stations.find((x) => x.id === selected && x.lineIds.some((l) => layers.lines[l]) && layers.status[x.status]);
   return (
     <main className={`relative h-dvh w-full ${layers.dark ? 'dark-ui' : ''}`}>
       <MetroMap focus={focus} layers={layers} route={route} onSelect={setSelected} />
-      <RoutePlanner open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route}
+      <RoutePlanner open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route} options={options}
         onLocate={({ lat, lng }) => { if (!query.to) setFocus({ lat, lng }); }} />
       {route && (
         <button className="panel absolute left-3 top-3 z-[900] px-4 py-2 text-sm font-semibold md:left-1/2 md:-translate-x-1/2"
           onClick={() => setQuery((q) => ({ ...q, from: '', to: '' }))}>✕ Clear route</button>
       )}
       <LayerMenu open={open.layers} setOpen={(v) => show('layers', v)} value={layers} onChange={setLayers}
-        onReset={() => { setLayers(defaultLayers); setQuery((q) => ({ ...q, fewest: false, planned: false })); }} />
+        onReset={() => { setLayers(defaultLayers); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false })); }} />
       {s && (
         <div className="panel absolute left-1/2 top-16 z-[1100] w-72 -translate-x-1/2 p-3 text-sm">
           <button className="float-right" aria-label="Close" onClick={() => setSelected('')}>✕</button>
