@@ -33,3 +33,6 @@ select, option { background-color: #fff; color: #111; }
 .route-march { animation: route-march 0.8s linear infinite; }
 @keyframes route-march { to { stroke-dashoffset: -18; } }
 @media (prefers-reduced-motion: reduce) { .route-march { animation: none; } }
+/* Follows the color-scheme the app sets for its dark map setting. */
+.offline-pill { display: flex; align-items: center; gap: 8px; border-radius: 999px; padding: 8px 14px; font-size: 13px; box-shadow: 0 4px 16px #0004;
+  background: #fff; color: #111; background: light-dark(#fff, #1c1c1f); color: light-dark(#111, #eee); }

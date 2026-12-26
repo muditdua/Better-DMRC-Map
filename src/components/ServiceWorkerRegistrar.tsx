@@ -1,0 +1,26 @@
+'use client';
+import { useEffect } from 'react';
+
+export default function ServiceWorkerRegistrar() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    const register = async () => {
+      try {
+        await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        await navigator.serviceWorker.ready;
+        // Files loaded before the worker took control would otherwise be missing on the first offline visit.
+        const loaded = performance.getEntriesByType('resource').map((e) => e.name)
+          .filter((u) => u.startsWith(`${location.origin}/_next/static/`));
+        const cache = await caches.open('metro-static-v1'); // same name as STATIC in sw.js
+        await Promise.all([...new Set(loaded)].map((u) => cache.add(u).catch(() => {})));
+      } catch {
+        // Offline support is optional; the app works without it.
+      }
+    };
+    const later = () => setTimeout(register, 1500); // let the lazy map chunk load first
+    if (document.readyState === 'complete') later();
+    else window.addEventListener('load', later, { once: true });
+    return () => window.removeEventListener('load', later);
+  }, []);
+  return null;
+}

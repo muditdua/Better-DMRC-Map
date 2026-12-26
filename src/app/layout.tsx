@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import OfflineBanner from '@/components/OfflineBanner';
+import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#c0282c' };
 
@@ -14,7 +16,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <OfflineBanner />
+        <ServiceWorkerRegistrar />
+      </body>
     </html>
   );
 }

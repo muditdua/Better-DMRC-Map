@@ -44,7 +44,10 @@
     "stations/rapid.ts (Rapid Metro Gurugram, one-way loop)",
     "stations/planned.ts: Rithala-Nathupur, R.K. Ashram Marg-Indraprastha, Aerocity-T1, Tughlakabad-Kalindi Kunj",
     "README",
-    "components/RouteLayer.tsx: layered route highlight, start/end/change markers, dimming, floating Clear route"
+    "components/RouteLayer.tsx: layered route highlight, start/end/change markers, dimming, floating Clear route",
+    "public/sw.js (offline cache)",
+    "components/{ServiceWorkerRegistrar,OfflineBanner}.tsx",
+    "/sw.js headers in next.config.ts"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
@@ -96,7 +99,8 @@
     "TODO verify: all phase4.ts positions are approximate hand estimates.",
     "Walk edge times (5 and 10 min) are estimates. Fare excludes walk, Aqua and Airport Express.",
     "Golden Line: 12 new positions are hand estimates; checked Dec 2026, not yet open. Planned corridors need a real coordinate source.",
-    "Rapid Metro Gurugram added at user request (overrides the original exclusion). Fare not included; colour is a placeholder."
+    "Rapid Metro Gurugram added at user request (overrides the original exclusion). Fare not included; colour is a placeholder.",
+    "Service worker registers only in production. Tiles use crossOrigin=anonymous; bump VERSION in sw.js (and the cache name in the registrar) to reset app caches."
   ],
   "nextExactStep": "Deploy to Vercel, test on a phone, and replace approximate coordinates with verified ones.",
   "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply."

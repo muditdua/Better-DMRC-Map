@@ -105,7 +105,7 @@ export default function MetroMap({ layers, route, onSelect }: { layers: Layers; 
     <div className="map-spin" style={{ width: size, height: size, transform: `translate(-50%, -50%) rotate(${angle}deg)`, '--counter': `${-angle}deg` } as CSSProperties}>
     <MapContainer center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
       <Rotator angle={angle} />
-      {layers.basemap && <TileLayer key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
+      {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
       {edges.map((e) => {
         const line = lines.find((l) => l.id === e.lineId);
         if (e.lineId === 'walk') {
