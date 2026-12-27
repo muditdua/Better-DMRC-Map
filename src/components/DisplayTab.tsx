@@ -1,22 +1,18 @@
 'use client';
-import { useState } from 'react';
 import { stations } from '@/data/stations';
 import type { Prefs } from '@/lib/prefs';
+import StationPicker from './StationPicker';
 
 const open = stations.filter((s) => s.status === 'operational');
-const name = (id: string) => open.find((s) => s.id === id)?.name ?? '';
 
 function StationPick({ label, id, onPick }: { label: string; id: string; onPick: (id: string) => void }) {
-  const [text, setText] = useState(name(id));
   return (
-    <label className="block">{label} station
-      <input className="field" list="all-stations" value={text} placeholder="Type a station name"
-        onChange={(e) => {
-          setText(e.target.value);
-          const hit = open.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase());
-          if (hit || !e.target.value) onPick(hit?.id ?? '');
-        }} />
-    </label>
+    <div>
+      <div className="flex justify-between">{label} station
+        {id && <button type="button" className="text-xs underline" onClick={() => onPick('')}>Remove {label}</button>}
+      </div>
+      <StationPicker single label={`${label} station`} stations={open} selected={id ? [id] : []} onPick={onPick} />
+    </div>
   );
 }
 
@@ -39,7 +35,6 @@ export default function DisplayTab({ prefs, onChange }: { prefs: Prefs; onChange
       {select('halo', 'Route halo thickness', [['standard', 'Standard'], ['thick', 'Thick'], ['extra', 'Extra thick']])}
       {select('labelSize', 'Station label size', [['small', 'Small'], ['default', 'Default'], ['large', 'Large']])}
       {select('dimming', 'Dimming of other lines', [['subtle', 'Subtle'], ['balanced', 'Balanced'], ['focus', 'Focus']])}
-      <datalist id="all-stations">{open.map((s) => <option key={s.id} value={s.name} />)}</datalist>
       <StationPick label="Home" id={prefs.home} onPick={(home) => onChange({ ...prefs, home })} />
       <StationPick label="Work" id={prefs.work} onPick={(work) => onChange({ ...prefs, work })} />
     </>

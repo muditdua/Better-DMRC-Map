@@ -59,7 +59,8 @@
     "Per-route avoid-interchange actions and engine options",
     "UI polish: removed floating Clear route, ChipRow.tsx, route card rows and fares, modal scrim",
     "Display & Access tab: DisplayTab.tsx, useDisplayPrefs.ts",
-    "Clear controls: header Clear and per-input \u00d7 in RoutePlanner.tsx; close \u00d7 on RouteCard.tsx"
+    "Clear controls: header Clear and per-input \u00d7 in RoutePlanner.tsx; close \u00d7 on RouteCard.tsx",
+    "components/StationPicker.tsx: cascading Line \u2192 Station menu (portal) for crowded, long walks, Home/Work"
   ],
   "pendingFiles": [
     "verify approximate coordinates",

@@ -1,6 +1,7 @@
 'use client';
 import { Settings, X } from 'lucide-react';
 import { useState } from 'react';
+import StationPicker from './StationPicker';
 import { edges } from '@/data/edges';
 import { stations } from '@/data/stations';
 import { DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
@@ -12,7 +13,6 @@ const hubs = stations.filter((s) => s.status === 'operational' && (s.isInterchan
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? id;
 
 function StationList({ label, ids, onChange }: { label: string; ids: string[]; onChange: (ids: string[]) => void }) {
-  const [text, setText] = useState('');
   return (
     <>
       <div className="flex flex-wrap gap-1">
@@ -21,13 +21,7 @@ function StationList({ label, ids, onChange }: { label: string; ids: string[]; o
         ))}
         {!ids.length && <span className="opacity-70">None</span>}
       </div>
-      <input className="field" list="hubs" aria-label={label} placeholder={label} value={text}
-        onChange={(e) => {
-          const hit = hubs.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase());
-          if (!hit) return setText(e.target.value);
-          if (!ids.includes(hit.id)) onChange([...ids, hit.id]);
-          setText('');
-        }} />
+      <StationPicker label={label} stations={hubs} selected={ids} onPick={(id) => { if (!ids.includes(id)) onChange([...ids, id]); }} />
     </>
   );
 }
@@ -52,11 +46,10 @@ export default function SettingsPanel({ open, setOpen, prefs, onChange, onResetA
                 <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={`flex-1 rounded-full border border-current/30 px-2 py-1 text-xs ${tab === key ? 'bg-blue-600 text-white' : ''}`}>{label}</button>
               ))}
             </div>
-            <datalist id="hubs">{hubs.map((s) => <option key={s.id} value={s.name} />)}</datalist>
             {tab === 'crowded' && (
               <>
                 <p className="opacity-70">Used when “Avoid crowded interchanges” is ticked in the planner.</p>
-                <StationList label="Add a crowded interchange" ids={prefs.crowded} onChange={(crowded) => onChange({ ...prefs, crowded })} />
+                <StationList key="crowded" label="Add a crowded interchange" ids={prefs.crowded} onChange={(crowded) => onChange({ ...prefs, crowded })} />
                 <label className="block">Penalty strength
                   <select className="field" value={prefs.strength} onChange={(e) => onChange({ ...prefs, strength: e.target.value as Prefs['strength'] })}>
                     {Object.keys(PENALTY).map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}
@@ -68,7 +61,7 @@ export default function SettingsPanel({ open, setOpen, prefs, onChange, onResetA
             {tab === 'walks' && (
               <>
                 <label className="flex items-center gap-2"><input type="checkbox" checked={prefs.avoidLongWalks} onChange={(e) => onChange({ ...prefs, avoidLongWalks: e.target.checked })} />Avoid long-walk interchanges</label>
-                <StationList label="Add a long-walk station" ids={prefs.longWalks} onChange={(longWalks) => onChange({ ...prefs, longWalks })} />
+                <StationList key="walks" label="Add a long-walk station" ids={prefs.longWalks} onChange={(longWalks) => onChange({ ...prefs, longWalks })} />
                 <button type="button" className="field" onClick={() => onChange({ ...prefs, longWalks: DEFAULT_PREFS.longWalks, avoidLongWalks: false })}>Reset to defaults</button>
               </>
             )}
