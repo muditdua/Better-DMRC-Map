@@ -65,3 +65,5 @@ button:disabled { cursor: wait; }
 .reduce-motion .route-march { animation: none; }
 .reduce-motion button, .reduce-motion .map-spin, .reduce-motion .label, .reduce-motion svg { transition: none !important; }
 .reduce-motion button:active { scale: 1 !important; }
+/* The datalist arrow would sit under the clear button. */
+input.has-clear::-webkit-calendar-picker-indicator { display: none !important; }

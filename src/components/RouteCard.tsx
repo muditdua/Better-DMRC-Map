@@ -77,18 +77,18 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
             <button type="button" className="underline" onClick={avoidance.reset}>Reset exclusions</button>
           </div>
         )}
-        <div>
-          <h2 className="text-base font-semibold leading-tight">{name(query.from)} → {name(query.to)}</h2>
-          <p className="opacity-80">About {stats.minutes} min · {changeCount(stats.changes.length)}</p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold leading-tight">{name(query.from)} → {name(query.to)}</h2>
+            <p className="opacity-80">About {stats.minutes} min · {changeCount(stats.changes.length)}</p>
+          </div>
+          <button type="button" className="shrink-0 rounded-full p-1.5" aria-label="Close route" title="Close route" onClick={() => onChange({ ...query, from: '', to: '' })}><X size={18} /></button>
         </div>
         <div className="flex flex-wrap gap-1 [&>button]:w-auto [&>button]:flex-1 [&>button]:items-center [&>button]:whitespace-nowrap [&>button]:text-xs">
           <button type="button" className="field flex justify-center gap-1" aria-pressed={isSaved} onClick={onToggleSaved}>
             <Star size={16} fill={isSaved ? 'currentColor' : 'none'} />{isSaved ? 'Saved' : 'Save'}
           </button>
           <ShareButton text={summaryText(query.from, query.to, stats, fare, name)} />
-          <button type="button" className="field flex justify-center gap-1" onClick={() => onChange({ ...query, from: '', to: '' })}>
-            <X size={16} />Clear route
-          </button>
         </div>
         {differ && (
           <div className="flex gap-1">

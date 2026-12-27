@@ -1,6 +1,6 @@
 'use client';
-import { ArrowUpDown, Briefcase, House, LocateFixed } from 'lucide-react';
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { ArrowUpDown, Briefcase, House, LocateFixed, X } from 'lucide-react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
 import ChipRow from './ChipRow';
 import RouteCard, { type Avoidance } from './RouteCard';
@@ -14,9 +14,16 @@ export interface Query { from: string; to: string; fewest: boolean; planned: boo
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? '';
 
 function Picker({ label, text, onText }: { label: string; text: string; onText: (text: string, id: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
   return (
-    <input list="stations" placeholder={label} aria-label={label} value={text} className="field"
-      onChange={(e) => onText(e.target.value, stations.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase())?.id ?? '')} />
+    <div className="relative">
+      <input ref={input} list="stations" placeholder={label} aria-label={label} value={text} className={`field ${text ? 'has-clear !pr-9' : ''}`}
+        onChange={(e) => onText(e.target.value, stations.find((s) => s.name.toLowerCase() === e.target.value.toLowerCase())?.id ?? '')} />
+      {text && (
+        <button type="button" aria-label={`Clear ${label}`} className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full p-1.5 opacity-60"
+          onClick={() => { onText('', ''); input.current?.focus(); }}><X size={14} /></button>
+      )}
+    </div>
   );
 }
 
@@ -72,6 +79,10 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
     setFields((f) => ({ ...f, [k]: { id, text } }));
     onChange((q) => ({ ...q, [k]: id }));
   };
+  const clearAll = () => {
+    setFields({ from: { id: '', text: '' }, to: { id: '', text: '' } });
+    onChange((q) => ({ ...q, from: '', to: '' }));
+  };
   const swap = () => {
     setTurns((n) => n + 1);
     setFields((f) => ({ from: f.to, to: f.from }));
@@ -93,7 +104,12 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
         <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
       ) : (
         <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-64 lg:w-80">
-          <button className="w-full shrink-0 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <button type="button" className="flex-1 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
+            {(fields.from.text || fields.to.text) && (
+              <button type="button" className="flex items-center gap-1 rounded-full border border-current/30 px-2 text-xs" onClick={clearAll}><X size={12} />Clear</button>
+            )}
+          </div>
           {!desktop && route && (
             <div className="mt-2 flex shrink-0 rounded-full border border-current/30 p-0.5">
               {([['edit', 'Edit route'], ['directions', 'Directions']] as const).map(([key, label]) => (
@@ -138,7 +154,6 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
           </label>
           {query.from && query.to && query.from !== query.to && !route && <p>{avoidance.excluded.length ? 'No route is possible while avoiding these interchanges.' : 'No route in the data loaded so far.'}</p>}
           {!route && avoidance.excluded.length > 0 && <button type="button" className="field" onClick={avoidance.reset}>Clear exclusions</button>}
-          {!route && (query.from || query.to) && <button type="button" className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
           </div>
           {directions && <div className="mt-2 flex min-h-0 flex-col">{card}</div>}
         </div>
