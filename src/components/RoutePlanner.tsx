@@ -2,7 +2,11 @@
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
+<<<<<<< HEAD
 import RouteCard, { type Avoidance } from './RouteCard';
+=======
+import RouteCard from './RouteCard';
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
 import { useIsDesktop } from './useIsDesktop';
 import { useNearest } from './useNearest';
 import { load, save } from '@/lib/storage';
@@ -82,7 +86,11 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
   // On phones, jump to the directions when a route first appears.
   if (!!route !== had) { setHad(!!route); setView(route ? 'directions' : 'edit'); }
   const card = route && (
+<<<<<<< HEAD
     <RouteCard avoidance={avoidance} query={query} onChange={onChange} route={route} options={options} isSaved={isSaved} onToggleSaved={toggle} />
+=======
+    <RouteCard query={query} onChange={onChange} route={route} options={options} isSaved={isSaved} onToggleSaved={toggle} />
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
   );
   const directions = !desktop && !!route && view === 'directions';
 
@@ -91,7 +99,11 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
       {!open ? (
         <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
       ) : (
+<<<<<<< HEAD
         <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-64 lg:w-80">
+=======
+        <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-80">
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
           <button className="w-full shrink-0 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
           {!desktop && route && (
             <div className="mt-2 flex shrink-0 rounded-full border border-current/30 p-0.5">
@@ -130,15 +142,23 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
             <input type="checkbox" checked={query.avoid} onChange={(e) => onChange({ ...query, avoid: e.target.checked })} />
             Avoid crowded interchanges
           </label>
+<<<<<<< HEAD
           {query.from && query.to && query.from !== query.to && !route && <p>{avoidance.excluded.length ? 'No route is possible while avoiding these interchanges.' : 'No route in the data loaded so far.'}</p>}
           {!route && avoidance.excluded.length > 0 && <button type="button" className="field" onClick={avoidance.reset}>Clear exclusions</button>}
+=======
+          {query.from && query.to && query.from !== query.to && !route && <p>No route in the data loaded so far.</p>}
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
           {!route && (query.from || query.to) && <button type="button" className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
           </div>
           {directions && <div className="mt-2 flex min-h-0 flex-col">{card}</div>}
         </div>
       )}
       {desktop && route && (
+<<<<<<< HEAD
         <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
+=======
+        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm">
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
           {card}
         </aside>
       )}

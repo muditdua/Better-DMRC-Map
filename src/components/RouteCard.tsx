@@ -24,6 +24,7 @@ function termini(hop: Hop, planned: boolean, seen = new Set([hop.from])): string
   return next.length ? next.flatMap((n) => termini(n, planned, seen)) : [hop.to];
 }
 
+<<<<<<< HEAD
 export interface Avoidance {
   excluded: string[];
   exclude: (id: string) => void;
@@ -34,6 +35,9 @@ export interface Avoidance {
 
 export interface RouteCardProps {
   avoidance: Avoidance;
+=======
+export interface RouteCardProps {
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
   query: Query;
   onChange: (q: Query) => void;
   route: Hop[];
@@ -43,6 +47,7 @@ export interface RouteCardProps {
 }
 
 /** Header stays put; fares and legs scroll beneath it. */
+<<<<<<< HEAD
 export default function RouteCard({ query, onChange, route, options, avoidance, isSaved, onToggleSaved }: RouteCardProps) {
   const [ticket, setTicket] = useState<Ticket>('token');
   const [info, setInfo] = useState(false);
@@ -58,6 +63,11 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
       )}
     </span>
   );
+=======
+export default function RouteCard({ query, onChange, route, options, isSaved, onToggleSaved }: RouteCardProps) {
+  const [ticket, setTicket] = useState<Ticket>('token');
+  const [info, setInfo] = useState(false);
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
   const stats = tripStats(route);
   const fare = stats.km > 0 ? fareBreakdown(stats.km) : null;
   const { fastest, fewest } = options ?? {};
@@ -67,12 +77,15 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
   return (
     <div className="flex min-h-0 flex-col">
       <div className="shrink-0 space-y-2 border-b border-current/15 pb-2">
+<<<<<<< HEAD
         {avoidance.excluded.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 text-xs">
             {avoidance.excluded.map((id) => <button key={id} type="button" className="rounded-full border border-amber-500 px-2" onClick={() => avoidance.include(id)}>Avoiding: {name(id)} ×</button>)}
             <button type="button" className="underline" onClick={avoidance.reset}>Reset exclusions</button>
           </div>
         )}
+=======
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
         <div>
           <h2 className="text-base font-semibold leading-tight">{name(query.from)} → {name(query.to)}</h2>
           <p className="opacity-80">About {stats.minutes} min · {changeCount(stats.changes.length)}</p>
@@ -124,7 +137,11 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
         {stats.legs.map((leg, i) => {
           if (leg[0].edge.lineId === 'walk') {
             const walk = Math.round(leg.reduce((t, h) => t + h.edge.timeMinutes, 0));
+<<<<<<< HEAD
             return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div>{avoidMenu(leg[0].from)}</div>;
+=======
+            return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div></div>;
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
           }
           const before = stats.legs[i - 1];
           const change = before && before[0].edge.lineId !== 'walk' ? transferAt(leg[0].from) : null;
@@ -134,7 +151,11 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
           const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
           return (
             <Fragment key={i}>
+<<<<<<< HEAD
               {change && <div className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : ''}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`} {avoidMenu(leg[0].from)}</div>}
+=======
+              {change && <p className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : 'opacity-70'}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`}</p>}
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
               <div className="rounded-r-lg border-l-4 bg-current/5 py-1 pl-3 pr-2" style={{ borderColor: line?.color }}>
                 <b>{line?.name}</b> <span className="text-xs opacity-70">· {leg.length} stop{leg.length === 1 ? '' : 's'}</span>
                 <div className="text-xs opacity-70">towards {towards}</div>

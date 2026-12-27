@@ -50,5 +50,8 @@ button:disabled { cursor: wait; }
 
 .sheet.split { display: flex; flex-direction: column; overflow: hidden; }
 .scroll-thin { scrollbar-width: thin; scrollbar-color: #8887 transparent; }
+<<<<<<< HEAD
 
 .settings-box { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; max-height: 85dvh; overflow-y: auto; padding: 14px; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); scrollbar-width: thin; scrollbar-color: #8887 transparent; }
+=======
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26

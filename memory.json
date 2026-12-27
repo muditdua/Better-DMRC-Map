@@ -54,9 +54,13 @@
     "Fit network fix",
     "Share button, route tabs, fare breakdown, transfer hints, avoid-crowds (lib/{transfers,trip,fare}.ts, ShareButton.tsx)",
     "tests/routes.test.ts (npm run test:routes)",
+<<<<<<< HEAD
     "Split inspector: RoutePlanner.tsx (inputs), RouteCard.tsx (route output), useIsDesktop.ts; mobile Edit/Directions views",
     "SettingsPanel.tsx + lib/prefs.ts (crowded, long walks, data & reset)",
     "Per-route avoid-interchange actions and engine options"
+=======
+    "Split inspector: RoutePlanner.tsx (inputs), RouteCard.tsx (route output), useIsDesktop.ts; mobile Edit/Directions views"
+>>>>>>> 7cd7144c439a11ad155b9d44e425d8915df83f26
   ],
   "pendingFiles": [
     "verify approximate coordinates",
