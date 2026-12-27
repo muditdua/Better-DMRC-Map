@@ -54,11 +54,15 @@
     "Fit network fix",
     "Share button, route tabs, fare breakdown, transfer hints, avoid-crowds (lib/{transfers,trip,fare}.ts, ShareButton.tsx)",
     "tests/routes.test.ts (npm run test:routes)",
-    "Split inspector: RoutePlanner.tsx (inputs), RouteCard.tsx (route output), useIsDesktop.ts; mobile Edit/Directions views"
+    "Split inspector: RoutePlanner.tsx (inputs), RouteCard.tsx (route output), useIsDesktop.ts; mobile Edit/Directions views",
+    "SettingsPanel.tsx + lib/prefs.ts (crowded, long walks, data & reset)",
+    "Per-route avoid-interchange actions and engine options"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
-    "test on a real phone"
+    "test on a real phone",
+    "Settings: routing & display defaults (incl. Home/Work pins, wake lock, dimming, auto-fit, dashes)",
+    "Settings: accessibility & haptics"
   ],
   "linesStatus": {
     "red": "done",
@@ -114,6 +118,6 @@
     "Total time includes transfer walk (estimate) plus 3 min wait per change. Crowded hubs: Rajiv Chowk, Kashmere Gate.",
     "Desktop (>=768px): route card docked right at top-40, below Layers, fit and reset-rotation controls."
   ],
-  "nextExactStep": "Deploy to Vercel, test on a phone, and replace approximate coordinates with verified ones.",
+  "nextExactStep": "Add the Routing & Display and Accessibility & Haptics tabs to SettingsPanel.tsx.",
   "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply."
 }

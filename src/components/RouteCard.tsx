@@ -24,7 +24,16 @@ function termini(hop: Hop, planned: boolean, seen = new Set([hop.from])): string
   return next.length ? next.flatMap((n) => termini(n, planned, seen)) : [hop.to];
 }
 
+export interface Avoidance {
+  excluded: string[];
+  exclude: (id: string) => void;
+  include: (id: string) => void;
+  reset: () => void;
+  markCrowded: (id: string) => void;
+}
+
 export interface RouteCardProps {
+  avoidance: Avoidance;
   query: Query;
   onChange: (q: Query) => void;
   route: Hop[];
@@ -34,9 +43,21 @@ export interface RouteCardProps {
 }
 
 /** Header stays put; fares and legs scroll beneath it. */
-export default function RouteCard({ query, onChange, route, options, isSaved, onToggleSaved }: RouteCardProps) {
+export default function RouteCard({ query, onChange, route, options, avoidance, isSaved, onToggleSaved }: RouteCardProps) {
   const [ticket, setTicket] = useState<Ticket>('token');
   const [info, setInfo] = useState(false);
+  const [menu, setMenu] = useState('');
+  const avoidMenu = (id: string) => (
+    <span className="block">
+      <button type="button" aria-expanded={menu === id} className="rounded-full border border-current/30 px-2 text-xs" onClick={() => setMenu(menu === id ? '' : id)}>Avoid</button>
+      {menu === id && (
+        <span className="mt-1 block space-y-1">
+          <button type="button" className="field text-xs" onClick={() => { setMenu(''); avoidance.exclude(id); }}>Avoid {name(id)} for this route</button>
+          <button type="button" className="field text-xs" onClick={() => { setMenu(''); avoidance.markCrowded(id); }}>Always mark as crowded</button>
+        </span>
+      )}
+    </span>
+  );
   const stats = tripStats(route);
   const fare = stats.km > 0 ? fareBreakdown(stats.km) : null;
   const { fastest, fewest } = options ?? {};
@@ -46,6 +67,12 @@ export default function RouteCard({ query, onChange, route, options, isSaved, on
   return (
     <div className="flex min-h-0 flex-col">
       <div className="shrink-0 space-y-2 border-b border-current/15 pb-2">
+        {avoidance.excluded.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 text-xs">
+            {avoidance.excluded.map((id) => <button key={id} type="button" className="rounded-full border border-amber-500 px-2" onClick={() => avoidance.include(id)}>Avoiding: {name(id)} ×</button>)}
+            <button type="button" className="underline" onClick={avoidance.reset}>Reset exclusions</button>
+          </div>
+        )}
         <div>
           <h2 className="text-base font-semibold leading-tight">{name(query.from)} → {name(query.to)}</h2>
           <p className="opacity-80">About {stats.minutes} min · {changeCount(stats.changes.length)}</p>
@@ -97,7 +124,7 @@ export default function RouteCard({ query, onChange, route, options, isSaved, on
         {stats.legs.map((leg, i) => {
           if (leg[0].edge.lineId === 'walk') {
             const walk = Math.round(leg.reduce((t, h) => t + h.edge.timeMinutes, 0));
-            return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div></div>;
+            return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div>{avoidMenu(leg[0].from)}</div>;
           }
           const before = stats.legs[i - 1];
           const change = before && before[0].edge.lineId !== 'walk' ? transferAt(leg[0].from) : null;
@@ -107,7 +134,7 @@ export default function RouteCard({ query, onChange, route, options, isSaved, on
           const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
           return (
             <Fragment key={i}>
-              {change && <p className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : 'opacity-70'}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`}</p>}
+              {change && <div className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : ''}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`} {avoidMenu(leg[0].from)}</div>}
               <div className="rounded-r-lg border-l-4 bg-current/5 py-1 pl-3 pr-2" style={{ borderColor: line?.color }}>
                 <b>{line?.name}</b> <span className="text-xs opacity-70">· {leg.length} stop{leg.length === 1 ? '' : 's'}</span>
                 <div className="text-xs opacity-70">towards {towards}</div>

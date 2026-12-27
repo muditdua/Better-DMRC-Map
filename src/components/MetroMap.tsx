@@ -84,7 +84,7 @@ const StationMarker = memo(function StationMarker({ s, color, dim, dark, labelle
   const map = useMap();
   const center = useMemo(() => [s.lat, s.lng] as [number, number], [s]);
   const style = useMemo(() => ({ color: s.isInterchange ? (dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? 0.18 : 1, opacity: dim ? 0.18 : 1, weight: 3 }), [s, color, dim, dark]);
-  const events = useMemo(() => ({ click: () => onSelect(s.id) }), [s, onSelect]);
+  const events = useMemo(() => ({ click: () => onSelect(s.id), contextmenu: () => onSelect(s.id) }), [s, onSelect]);
   return (
     <CircleMarker renderer={renderers(map).stations} center={center} radius={s.isInterchange ? 7 : 5} pathOptions={style} bubblingMouseEvents={false} eventHandlers={events}>
       {labelled && <Tooltip permanent direction="right"><span className={`label ${small ? 'label-small' : ''} ${dim ? 'label-dim' : ''}`}>{s.name}</span></Tooltip>}
