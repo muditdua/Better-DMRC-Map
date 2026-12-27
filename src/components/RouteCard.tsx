@@ -47,16 +47,20 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
   const [ticket, setTicket] = useState<Ticket>('token');
   const [info, setInfo] = useState(false);
   const [menu, setMenu] = useState('');
-  const avoidMenu = (id: string) => (
-    <span className="block">
-      <button type="button" aria-expanded={menu === id} className="rounded-full border border-current/30 px-2 text-xs" onClick={() => setMenu(menu === id ? '' : id)}>Avoid</button>
+  // The text and its Avoid chip share a row; the two actions open underneath.
+  const changeRow = (id: string, text: React.ReactNode) => (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span>{text}</span>
+        <button type="button" aria-expanded={menu === id} className="shrink-0 rounded-full border border-current/30 px-2 text-xs" onClick={() => setMenu(menu === id ? '' : id)}>Avoid</button>
+      </div>
       {menu === id && (
-        <span className="mt-1 block space-y-1">
+        <div className="mt-1 space-y-1">
           <button type="button" className="field text-xs" onClick={() => { setMenu(''); avoidance.exclude(id); }}>Avoid {name(id)} for this route</button>
           <button type="button" className="field text-xs" onClick={() => { setMenu(''); avoidance.markCrowded(id); }}>Always mark as crowded</button>
-        </span>
+        </div>
       )}
-    </span>
+    </>
   );
   const stats = tripStats(route);
   const fare = stats.km > 0 ? fareBreakdown(stats.km) : null;
@@ -109,8 +113,8 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
               <div className="flex flex-1 rounded-full border border-current/30 p-0.5" role="group" aria-label="Ticket type">
                 {TICKETS.map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={ticket === key} onClick={() => setTicket(key)}
-                    className={`flex-1 whitespace-nowrap rounded-full px-1 py-1 text-xs ${ticket === key ? 'bg-blue-600 font-semibold text-white' : ''}`}>
-                    {label}{ticket === key && ` ${rupees(fare[key])}`}
+                    className={`flex flex-auto flex-wrap items-center justify-center gap-x-1 rounded-full px-1 py-0.5 text-[11px] leading-tight ${ticket === key ? 'bg-blue-500/20 font-semibold ring-1 ring-blue-500/50' : ''}`}>
+                    <span className="whitespace-nowrap">{label}</span><span className="whitespace-nowrap">{rupees(fare[key])}</span>
                   </button>
                 ))}
               </div>
@@ -124,7 +128,7 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
         {stats.legs.map((leg, i) => {
           if (leg[0].edge.lineId === 'walk') {
             const walk = Math.round(leg.reduce((t, h) => t + h.edge.timeMinutes, 0));
-            return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b><div>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</div>{avoidMenu(leg[0].from)}</div>;
+            return <div key={i} className="border-l-4 border-dotted border-amber-500 pl-3"><b className="text-amber-600">Long transfer · walk ~{walk} min</b>{changeRow(leg[0].from, <>{name(leg[0].from)} to {name(leg.at(-1)!.to)}</>)}</div>;
           }
           const before = stats.legs[i - 1];
           const change = before && before[0].edge.lineId !== 'walk' ? transferAt(leg[0].from) : null;
@@ -134,7 +138,7 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
           const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
           return (
             <Fragment key={i}>
-              {change && <div className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : ''}`}>Change at {name(leg[0].from)}: walk ~{change.minutes} min{change.note && ` · ${change.note}`} {avoidMenu(leg[0].from)}</div>}
+              {change && <div className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : ''}`}>{changeRow(leg[0].from, <>Change at {name(leg[0].from)} · walk ~{change.minutes} min{change.note && ` · ${change.note}`}</>)}</div>}
               <div className="rounded-r-lg border-l-4 bg-current/5 py-1 pl-3 pr-2" style={{ borderColor: line?.color }}>
                 <b>{line?.name}</b> <span className="text-xs opacity-70">· {leg.length} stop{leg.length === 1 ? '' : 's'}</span>
                 <div className="text-xs opacity-70">towards {towards}</div>

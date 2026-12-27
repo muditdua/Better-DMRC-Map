@@ -1,7 +1,8 @@
 'use client';
-import { ArrowUpDown, LocateFixed } from 'lucide-react';
+import { ArrowUpDown, Briefcase, House, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
+import ChipRow from './ChipRow';
 import RouteCard, { type Avoidance } from './RouteCard';
 import { useIsDesktop } from './useIsDesktop';
 import { useNearest } from './useNearest';
@@ -56,9 +57,9 @@ function useTrips(query: Query, found: boolean) {
   return { chips, isSaved, toggle, starred: (t: Trip) => trips.saved.some((s) => same(s, t)) };
 }
 
-type Props = { avoidance: Avoidance; query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; options: { fastest: Hop[] | null; fewest: Hop[] | null } | null; open: boolean; setOpen: (v: boolean) => void };
+type Props = { home: string; work: string; avoidance: Avoidance; query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; options: { fastest: Hop[] | null; fewest: Hop[] | null } | null; open: boolean; setOpen: (v: boolean) => void };
 
-export default function RoutePlanner({ query, onChange, onLocate, route, options, avoidance, open, setOpen }: Props) {
+export default function RoutePlanner({ home, work, query, onChange, onLocate, route, options, avoidance, open, setOpen }: Props) {
   const { chips, isSaved, toggle, starred } = useTrips(query, !!route);
   // Functional update: the reply can arrive after other fields have changed.
   const { locate, locating, status } = useNearest((station) => {
@@ -104,13 +105,13 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
           {/* Inputs stay mounted while hidden, so typed text and location status survive. */}
           <div className={`scroll-thin mt-2 min-h-0 space-y-2 overflow-y-auto ${directions ? 'hidden' : ''}`}>
           {chips.length > 0 && (
-            <div className="scroll-thin flex flex-nowrap gap-1 overflow-x-auto whitespace-nowrap pb-1">
+            <ChipRow>
               {chips.map((t) => (
                 <button key={`${t.from}-${t.to}`} type="button" className="shrink-0 rounded-full border border-current/30 px-2 py-0.5 text-xs" onClick={() => onChange({ ...query, ...t })}>
                   {starred(t) ? '★ ' : ''}{name(t.from)} → {name(t.to)}
                 </button>
               ))}
-            </div>
+            </ChipRow>
           )}
           <datalist id="stations">{stations.map((s) => <option key={s.id} value={s.name} />)}</datalist>
           <Picker label="From" text={fields.from.text} onText={type('from')} />
@@ -118,6 +119,11 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
           <div className="flex gap-2">
             <button type="button" className="field flex justify-center gap-1" onClick={swap}><ArrowUpDown size={16} className="transition-transform duration-200" style={{ rotate: `${turns * 180}deg` }} />Swap</button>
             <button type="button" className="field flex justify-center gap-1 disabled:opacity-60" onClick={locate} disabled={locating}><LocateFixed size={16} className={locating ? 'animate-pulse' : ''} />{locating ? 'Locating...' : 'Nearest'}</button>
+              {([[home, 'Home', House], [work, 'Work', Briefcase]] as const).map(([id, label, Icon]) => name(id) && (
+                <button key={label} type="button" className="field !w-auto shrink-0" aria-label={`${label}: ${name(id)}`} title={`${label}: ${name(id)}`}
+                  // Fills From first; once From is set, fills To.
+                  onClick={() => onChange((q) => (!q.from || q.from === id ? { ...q, from: id } : { ...q, to: id }))}><Icon size={16} /></button>
+              ))}
           </div>
           {status && <p role="status" className="text-xs">{status}</p>}
           <select className="field" value={String(query.fewest)} onChange={(e) => onChange({ ...query, fewest: e.target.value === 'true' })}>
