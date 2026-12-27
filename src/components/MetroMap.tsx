@@ -15,6 +15,7 @@ import { tiles } from '@/lib/tiles';
 import type { Layers } from './LayerMenu';
 import RouteLayer, { keyStops } from './RouteLayer';
 import Rotator from './Rotator';
+import { prefersLessMotion } from './useDisplayPrefs';
 
 const byId = new Map(stations.map((s) => [s.id, s]));
 const dash = { operational: undefined, under_construction: '10 8', planned: '2 8' };
@@ -31,7 +32,7 @@ function FitNetwork({ tick, layers }: { tick: number; layers: Layers }) {
     const zoom = Math.min(12, Math.max(10, map.getBoundsZoom(bounds, false, L.point(48, 48))));
     // On wide screens, shift the view so the open route panel does not cover the western end.
     const panel = window.innerWidth >= 768 ? document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0 : 0;
-    map.flyTo(map.unproject(map.project(bounds.getCenter(), zoom).subtract([panel / 2, 0]), zoom), zoom);
+    map.flyTo(map.unproject(map.project(bounds.getCenter(), zoom).subtract([panel / 2, 0]), zoom), zoom, { animate: !prefersLessMotion() });
   }, [tick]); // only when the button is pressed
   return null;
 }
@@ -48,7 +49,7 @@ function FocusStation({ focus }: { focus: { lat: number; lng: number } | null })
     if (!focus) return;
     const zoom = Math.max(map.getZoom(), 14);
     const lift = window.innerWidth < 768 ? map.getSize().y * 0.3 : 0;
-    map.flyTo(map.unproject(map.project([focus.lat, focus.lng], zoom).add([0, lift]), zoom), zoom);
+    map.flyTo(map.unproject(map.project([focus.lat, focus.lng], zoom).add([0, lift]), zoom), zoom, { animate: !prefersLessMotion() });
   }, [focus, map]);
   return null;
 }
@@ -65,7 +66,7 @@ function FitRoute({ route }: { route: Hop[] | null }) {
   // A rotated map is larger than the screen, so pad by the hidden margin too.
   const map = useMap();
   useEffect(() => {
-    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), fitOptions(map.getContainer()));
+    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), { ...fitOptions(map.getContainer()), animate: !prefersLessMotion() });
   }, [route, map]);
   return null;
 }
@@ -77,13 +78,13 @@ const lineEnds = new Set([...degree].filter(([, n]) => n === 1).map(([id]) => id
 
 export const isVisible = (s: Station, layers: Layers) => layers.status[s.status] && s.lineIds.some((l) => layers.lines[l]);
 
-type StationProps = { s: Station; color?: string; dim: boolean; dark: boolean; labelled: boolean; small: boolean; onSelect: (id: string) => void };
+type StationProps = { dimOpacity: number; s: Station; color?: string; dim: boolean; dark: boolean; labelled: boolean; small: boolean; onSelect: (id: string) => void };
 
 // Memoised so that only stations whose appearance changes are touched.
-const StationMarker = memo(function StationMarker({ s, color, dim, dark, labelled, small, onSelect }: StationProps) {
+const StationMarker = memo(function StationMarker({ dimOpacity, s, color, dim, dark, labelled, small, onSelect }: StationProps) {
   const map = useMap();
   const center = useMemo(() => [s.lat, s.lng] as [number, number], [s]);
-  const style = useMemo(() => ({ color: s.isInterchange ? (dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? 0.18 : 1, opacity: dim ? 0.18 : 1, weight: 3 }), [s, color, dim, dark]);
+  const style = useMemo(() => ({ color: s.isInterchange ? (dark ? '#eee' : '#111') : color, fillColor: '#fff', fillOpacity: dim ? dimOpacity : 1, opacity: dim ? dimOpacity : 1, weight: 3 }), [s, color, dim, dark, dimOpacity]);
   const events = useMemo(() => ({ click: () => onSelect(s.id), contextmenu: () => onSelect(s.id) }), [s, onSelect]);
   return (
     <CircleMarker renderer={renderers(map).stations} center={center} radius={s.isInterchange ? 7 : 5} pathOptions={style} bubblingMouseEvents={false} eventHandlers={events}>
@@ -92,9 +93,9 @@ const StationMarker = memo(function StationMarker({ s, color, dim, dark, labelle
   );
 });
 
-type MarkersProps = { layers: Layers; angle: number; route: Hop[] | null; onSelect: (id: string) => void };
+type MarkersProps = { dimOpacity: number; textScale: number; layers: Layers; angle: number; route: Hop[] | null; onSelect: (id: string) => void };
 
-const Markers = memo(function Markers({ layers, angle, route, onSelect }: MarkersProps) {
+const Markers = memo(function Markers({ layers, angle, route, onSelect, dimOpacity, textScale }: MarkersProps) {
   // With a route active, everything off it fades; start, end and change labels come from RouteLayer.
   const { onRoute, keyIds } = useMemo(() => {
     const stops = route?.length ? keyStops(route) : null;
@@ -110,10 +111,10 @@ const Markers = memo(function Markers({ layers, angle, route, onSelect }: Marker
       : layers.labels.station && (layers.labels.all || zoom >= 11));
     // "Always show all" skips overlap hiding too.
     if (layers.labels.all) return new Set(wanted.map((s) => s.id));
-    return placeLabels(wanted, zoom, angle, lineEnds);
-  }, [visible, layers, zoom, angle]);
+    return placeLabels(wanted, zoom, angle, lineEnds, textScale);
+  }, [visible, layers, zoom, angle, textScale]);
   return visible.map((s) => (
-    <StationMarker key={s.id} s={s} color={lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color}
+    <StationMarker dimOpacity={dimOpacity} key={s.id} s={s} color={lines.find((l) => s.lineIds.includes(l.id) && layers.lines[l.id])?.color}
       dim={!!route && !onRoute.has(s.id)} dark={layers.dark} small={zoom < 13}
       labelled={labelled.has(s.id) && !keyIds.has(s.id)} onSelect={onSelect} />
   ));
@@ -122,9 +123,8 @@ const Markers = memo(function Markers({ layers, angle, route, onSelect }: Marker
 const path = (from: string, to: string) => [byId.get(from)!, byId.get(to)!].map((s) => [s.lat, s.lng] as [number, number]);
 
 // Redrawn only when the layer toggles change or a route starts or ends.
-const Network = memo(function Network({ layers, faded }: { layers: Layers; faded: boolean }) {
+const Network = memo(function Network({ layers, opacity }: { layers: Layers; opacity: number }) {
   const renderer = renderers(useMap()).edges;
-  const opacity = faded ? 0.18 : 1;
   return edges.map((e) => {
     const line = lines.find((l) => l.id === e.lineId);
     if (e.lineId === 'walk') {
@@ -137,9 +137,10 @@ const Network = memo(function Network({ layers, faded }: { layers: Layers; faded
   });
 });
 
-type Props = { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; onSelect: (id: string) => void };
+type Display = { dimOpacity: number; halo: number; textScale: number };
+type Props = Display & { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; onSelect: (id: string) => void };
 
-function MetroMap({ layers, route, focus, onSelect }: Props) {
+function MetroMap({ layers, route, focus, onSelect, dimOpacity, halo, textScale }: Props) {
   const t = tiles(layers.dark);
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
   const [angle, setAngle] = useState(0);
@@ -176,9 +177,9 @@ function MetroMap({ layers, route, focus, onSelect }: Props) {
     <MapContainer zoomSnap={0.25} center={[28.68, 77.26]} zoom={12} zoomControl={false} attributionControl={false} className="h-full w-full">
       <Rotator angle={angle} />
       {layers.basemap && <TileLayer crossOrigin="anonymous" key={`${t.url}-${layers.dark}`} url={t.url} attribution={t.attribution} className={t.filter ? 'dark-tiles' : ''} />}
-      <Network layers={layers} faded={!!route} />
-      {route && route.length > 0 && <RouteLayer route={route} dark={layers.dark} onSelect={onSelect} />}
-      <Markers layers={layers} angle={angle} route={route} onSelect={onSelect} />
+      <Network layers={layers} opacity={route ? dimOpacity : 1} />
+      {route && route.length > 0 && <RouteLayer halo={halo} route={route} dark={layers.dark} onSelect={onSelect} />}
+      <Markers dimOpacity={dimOpacity} textScale={textScale} layers={layers} angle={angle} route={route} onSelect={onSelect} />
       <FitRoute route={route} />
       <FocusStation focus={focus} />
       <FitNetwork tick={fit} layers={layers} />

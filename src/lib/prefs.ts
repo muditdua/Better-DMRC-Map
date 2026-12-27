@@ -4,5 +4,13 @@ export const DEFAULT_PREFS = {
   strength: 'moderate' as keyof typeof PENALTY,
   longWalks: ['netaji-subhash-place', 'dhaula-kuan', 'durgabai-deshmukh-south-campus', 'noida-sector-51', 'noida-sector-52'],
   avoidLongWalks: false,
+  reducedMotion: false,
+  haptics: true,
+  wakeLock: false,
+  halo: 'standard' as 'standard' | 'thick' | 'extra',
+  labelSize: 'default' as 'small' | 'default' | 'large',
+  dimming: 'balanced' as 'subtle' | 'balanced' | 'focus',
+  home: '',
+  work: '',
 };
 export type Prefs = typeof DEFAULT_PREFS;

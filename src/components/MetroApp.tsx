@@ -8,6 +8,7 @@ import { findRoute } from '@/lib/dijkstra';
 import { load, save } from '@/lib/storage';
 import { DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
 import SettingsPanel from './SettingsPanel';
+import { DIM, HALO, TEXT_SCALE, useDisplayPrefs } from './useDisplayPrefs';
 import LayerMenu, { defaultLayers } from './LayerMenu';
 import RoutePlanner, { type Query } from './RoutePlanner';
 
@@ -98,17 +99,14 @@ export default function MetroApp() {
     return { fastest: find(false), fewest: find(true) };
   }, [query.from, query.to, query.planned, query.avoid, prefs, excluded]);
   const route = (query.fewest ? options?.fewest : options?.fastest) ?? null;
+  useDisplayPrefs(prefs, !!route);
   // The card closes itself if its station is hidden by the layer toggles.
   const s = stations.find((x) => x.id === selected && x.lineIds.some((l) => layers.lines[l]) && layers.status[x.status]);
   return (
     <main className={`relative h-dvh w-full ${layers.dark ? 'dark-ui' : ''}`}>
-      <MetroMap focus={focus} layers={layers} route={route} onSelect={setSelected} />
-      <RoutePlanner open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route} options={options} avoidance={avoidance}
+      <MetroMap dimOpacity={DIM[prefs.dimming]} halo={HALO[prefs.halo]} textScale={TEXT_SCALE[prefs.labelSize]} focus={focus} layers={layers} route={route} onSelect={setSelected} />
+      <RoutePlanner home={prefs.home} work={prefs.work} open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route} options={options} avoidance={avoidance}
         onLocate={({ lat, lng }) => { if (!query.to) setFocus({ lat, lng }); }} />
-      {route && (
-        <button className="panel absolute left-3 top-3 z-[900] px-4 py-2 text-sm font-semibold md:left-1/2 md:-translate-x-1/2"
-          onClick={() => setQuery((q) => ({ ...q, from: '', to: '' }))}>✕ Clear route</button>
-      )}
       <SettingsPanel open={settings} setOpen={setSettings} prefs={prefs} onChange={changePrefs} onResetAll={resetAll} />
       <LayerMenu open={open.layers} setOpen={(v) => show('layers', v)} value={layers} onChange={setLayers}
         onReset={() => { setLayers(defaultLayers); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false })); }} />

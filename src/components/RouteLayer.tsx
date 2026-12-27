@@ -15,7 +15,7 @@ export function keyStops(route: Hop[]) {
   return { start: route[0].from, end: route.at(-1)!.to, changes };
 }
 
-function RouteLayer({ route, dark, onSelect }: { route: Hop[]; dark: boolean; onSelect: (id: string) => void }) {
+function RouteLayer({ route, dark, halo, onSelect }: { route: Hop[]; dark: boolean; halo: number; onSelect: (id: string) => void }) {
   const { routeLines, routeStops } = renderers(useMap());
   const casing = dark ? '#ffffff' : '#0f172a';
   const path = [at(route[0].from), ...route.map((h) => at(h.to))];
@@ -37,7 +37,7 @@ function RouteLayer({ route, dark, onSelect }: { route: Hop[]; dark: boolean; on
   return (
     <>
       <>
-        <Polyline renderer={routeLines} positions={path} interactive={false} pathOptions={{ color: casing, weight: 13, opacity: 1 }} />
+        <Polyline renderer={routeLines} positions={path} interactive={false} pathOptions={{ color: casing, weight: halo, opacity: 1 }} />
         {legs.map((leg, i) => (
           <Polyline renderer={routeLines} key={`${i}-${leg[0].from}-${leg.at(-1)!.to}`} interactive={false}
             positions={[at(leg[0].from), ...leg.map((h) => at(h.to))]}
