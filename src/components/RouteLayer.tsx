@@ -25,7 +25,7 @@ function RouteLayer({ route, dark, onSelect }: { route: Hop[]; dark: boolean; on
     if (leg && leg[0].edge.lineId === h.edge.lineId) leg.push(h); else legs.push([h]);
   }
   const { start, end, changes } = keyStops(route);
-  const click = (id: string) => ({ bubblingMouseEvents: false, eventHandlers: { click: () => onSelect(id) } });
+  const click = (id: string) => ({ bubblingMouseEvents: false, eventHandlers: { click: () => onSelect(id), contextmenu: () => onSelect(id) } });
   const flag = (id: string, color: string, prefix: string) => (
     <Fragment key={prefix}>
       <CircleMarker renderer={routeStops} center={at(id)} radius={13} {...click(id)} pathOptions={{ color, weight: 4, fillColor: '#fff', fillOpacity: 1 }}>

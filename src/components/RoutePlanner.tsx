@@ -2,7 +2,7 @@
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
-import RouteCard from './RouteCard';
+import RouteCard, { type Avoidance } from './RouteCard';
 import { useIsDesktop } from './useIsDesktop';
 import { useNearest } from './useNearest';
 import { load, save } from '@/lib/storage';
@@ -39,7 +39,12 @@ function useTrips(query: Query, found: boolean) {
   const [trips, setTrips] = useState<{ saved: Trip[]; recent: Trip[] }>({ saved: [], recent: [] });
   const update = (change: (t: typeof trips) => typeof trips) =>
     setTrips((old) => { const next = change(old); save('metro-trips', next); return next; });
-  useEffect(() => { setTrips(load('metro-trips', { saved: [], recent: [] })); }, []);
+  useEffect(() => {
+    const read = () => setTrips(load('metro-trips', { saved: [], recent: [] }));
+    read();
+    window.addEventListener('metro-trips-cleared', read);
+    return () => window.removeEventListener('metro-trips-cleared', read);
+  }, []);
   useEffect(() => {
     const trip = { from: query.from, to: query.to };
     if (found) update((t) => ({ ...t, recent: [trip, ...t.recent.filter((r) => !same(r, trip))].slice(0, 3) }));
@@ -51,9 +56,9 @@ function useTrips(query: Query, found: boolean) {
   return { chips, isSaved, toggle, starred: (t: Trip) => trips.saved.some((s) => same(s, t)) };
 }
 
-type Props = { query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; options: { fastest: Hop[] | null; fewest: Hop[] | null } | null; open: boolean; setOpen: (v: boolean) => void };
+type Props = { avoidance: Avoidance; query: Query; onChange: Dispatch<SetStateAction<Query>>; onLocate: (station: Station) => void; route: Hop[] | null; options: { fastest: Hop[] | null; fewest: Hop[] | null } | null; open: boolean; setOpen: (v: boolean) => void };
 
-export default function RoutePlanner({ query, onChange, onLocate, route, options, open, setOpen }: Props) {
+export default function RoutePlanner({ query, onChange, onLocate, route, options, avoidance, open, setOpen }: Props) {
   const { chips, isSaved, toggle, starred } = useTrips(query, !!route);
   // Functional update: the reply can arrive after other fields have changed.
   const { locate, locating, status } = useNearest((station) => {
@@ -77,7 +82,7 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
   // On phones, jump to the directions when a route first appears.
   if (!!route !== had) { setHad(!!route); setView(route ? 'directions' : 'edit'); }
   const card = route && (
-    <RouteCard query={query} onChange={onChange} route={route} options={options} isSaved={isSaved} onToggleSaved={toggle} />
+    <RouteCard avoidance={avoidance} query={query} onChange={onChange} route={route} options={options} isSaved={isSaved} onToggleSaved={toggle} />
   );
   const directions = !desktop && !!route && view === 'directions';
 
@@ -86,7 +91,7 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
       {!open ? (
         <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
       ) : (
-        <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-80">
+        <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-64 lg:w-80">
           <button className="w-full shrink-0 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
           {!desktop && route && (
             <div className="mt-2 flex shrink-0 rounded-full border border-current/30 p-0.5">
@@ -125,14 +130,15 @@ export default function RoutePlanner({ query, onChange, onLocate, route, options
             <input type="checkbox" checked={query.avoid} onChange={(e) => onChange({ ...query, avoid: e.target.checked })} />
             Avoid crowded interchanges
           </label>
-          {query.from && query.to && query.from !== query.to && !route && <p>No route in the data loaded so far.</p>}
+          {query.from && query.to && query.from !== query.to && !route && <p>{avoidance.excluded.length ? 'No route is possible while avoiding these interchanges.' : 'No route in the data loaded so far.'}</p>}
+          {!route && avoidance.excluded.length > 0 && <button type="button" className="field" onClick={avoidance.reset}>Clear exclusions</button>}
           {!route && (query.from || query.to) && <button type="button" className="field" onClick={() => onChange({ ...query, from: '', to: '' })}>Clear route</button>}
           </div>
           {directions && <div className="mt-2 flex min-h-0 flex-col">{card}</div>}
         </div>
       )}
       {desktop && route && (
-        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm">
+        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
           {card}
         </aside>
       )}

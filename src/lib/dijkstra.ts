@@ -18,10 +18,21 @@ export function transferMinutes(prev: Hop | undefined, hop: Hop): number {
   return (prev.edge.lineId === 'walk' ? 0 : transferAt(hop.from).minutes) + WAIT_MINUTES;
 }
 
-export interface RouteOptions { fewest?: boolean; avoidCrowds?: boolean }
+export interface RouteOptions {
+  fewest?: boolean;
+  avoidCrowds?: boolean;
+  crowdedIds?: string[];
+  crowdedPenalty?: number;
+  longWalkIds?: string[];
+  avoidLongWalks?: boolean;
+  /** No changing trains or walking transfers here; riding through is still allowed. */
+  excludedIds?: string[];
+}
 
 // State is (station, line) so that changing line can be penalised.
-export function findRoute(edges: Edge[], start: string, end: string, { fewest = false, avoidCrowds = false }: RouteOptions = {}): Hop[] | null {
+export function findRoute(edges: Edge[], start: string, end: string, {
+  fewest = false, avoidCrowds = false, crowdedIds = [...CROWDED], crowdedPenalty = 15, longWalkIds = [], avoidLongWalks = false, excludedIds = [],
+}: RouteOptions = {}): Hop[] | null {
   const adj = new Map<string, Hop[]>();
   for (const edge of edges)
     for (const [from, to] of edge.oneWay ? [[edge.from, edge.to]] : [[edge.from, edge.to], [edge.to, edge.from]]) {
@@ -45,7 +56,10 @@ export function findRoute(edges: Edge[], start: string, end: string, { fewest = 
       const transfer = transferMinutes(prev, hop);
       let extra = transfer + (fewest && transfer ? 1000 : 0);
       // Changing at a busy hub costs a lot, riding through it a little.
-      if (avoidCrowds && CROWDED.has(hop.from) && prev) extra += transfer ? 15 : 3;
+      const walking = hop.edge.lineId === 'walk';
+      if (excludedIds.length && ((transfer && excludedIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => excludedIds.includes(id))))) continue;
+      if (avoidCrowds && prev && crowdedIds.includes(hop.from)) extra += transfer ? crowdedPenalty : Math.round(crowdedPenalty / 5);
+      if (avoidLongWalks && ((transfer && longWalkIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => longWalkIds.includes(id))))) extra += 15;
       queue.push({ at: hop.to, cost: s.cost + hop.edge.timeMinutes + extra, path: [...s.path, hop] });
     }
   }

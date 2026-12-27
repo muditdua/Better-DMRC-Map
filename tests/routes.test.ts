@@ -54,3 +54,20 @@ test('avoiding crowds moves the change away from a hub when it can', () => {
   assert.ok(normal.changes.includes('kashmere-gate'));
   assert.ok(!calm.changes.some((id) => ['kashmere-gate', 'rajiv-chowk'].includes(id)), calm.changes.join());
 });
+
+test('excluded interchanges are routed around, or give no route', () => {
+  const route = go('rithala', 'hauz-khas', { excludedIds: ['kashmere-gate'] });
+  assert.ok(!tripStats(route).changes.includes('kashmere-gate'));
+  const around = findRoute(live, 'vaishali', 'noida-electronic-city', { excludedIds: ['yamuna-bank'] });
+  assert.ok(!around || !tripStats(around).changes.includes('yamuna-bank'));
+  assert.equal(findRoute(live, 'rithala', 'depot-station', { excludedIds: ['noida-sector-52'] }), null);
+});
+
+test('custom crowded and long-walk penalties change the route', () => {
+  const usual = tripStats(go('rithala', 'lajpat-nagar')).changes[0];
+  const crowded = go('rithala', 'lajpat-nagar', { avoidCrowds: true, crowdedIds: [usual], crowdedPenalty: 1000 });
+  assert.ok(!tripStats(crowded).changes.includes(usual));
+  const walked = go('rithala', 'lajpat-nagar', { avoidLongWalks: true, longWalkIds: ['netaji-subhash-place'] });
+  assert.equal(usual, 'netaji-subhash-place');
+  assert.ok(!tripStats(walked).changes.includes(usual));
+});
