@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION to discard old app caches.
-const VERSION = 'v3';
+const VERSION = 'v4';
 // On local addresses file names can stay the same while the code changes, so always ask the server first.
 const LOCAL = /^(localhost$|127\.|10\.|100\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(self.location.hostname);
 const SHELL = `metro-shell-${VERSION}`;

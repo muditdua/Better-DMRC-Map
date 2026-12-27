@@ -1,5 +1,5 @@
 'use client';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKey } from 'react';
 import { createPortal } from 'react-dom';
 import { lines } from '@/data/lines';
@@ -24,12 +24,16 @@ function place(anchor: DOMRect) {
   const up = below < 260 && anchor.top > below;
   const vertical = up ? { bottom: window.innerHeight - anchor.top + 4 } : { top: anchor.bottom + 4 };
   const maxHeight = Math.min(420, up ? anchor.top - 12 : below);
-  const left = narrow ? 8 : Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8));
-  const width = narrow ? window.innerWidth - 16 : WIDTH;
+  // Phones get a bottom sheet instead of a floating menu.
+  if (narrow) {
+    const sheet = { left: 8, right: 8, bottom: 8, maxHeight: '70dvh' };
+    return { narrow, main: sheet, sub: sheet };
+  }
+  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8));
   // The submenu opens to the right, and flips only if it would leave the screen.
   const right = left + WIDTH + 4;
   const subLeft = right + WIDTH <= window.innerWidth - 8 ? right : Math.max(8, left - WIDTH - 4);
-  return { narrow, main: { ...vertical, maxHeight, left, width }, sub: { ...vertical, maxHeight, left: subLeft, width: WIDTH } };
+  return { narrow, main: { ...vertical, maxHeight, left, width: WIDTH }, sub: { ...vertical, maxHeight, left: subLeft, width: WIDTH } };
 }
 
 export default function StationPicker({ label, stations, selected, onPick, single }: Props) {
@@ -102,10 +106,17 @@ export default function StationPicker({ label, stations, selected, onPick, singl
   const searching = !!query.trim();
   const value = single ? stations.find((s) => s.id === selected[0])?.name ?? '' : '';
 
+  const header = (
+    <div className="menu-head">
+      <input className="field" aria-label="Search stations" placeholder="Search stations" value={query} onChange={(e) => { setLine(null); setQuery(e.target.value); }} />
+      <button type="button" className="rounded-full p-2" aria-label="Close picker" onClick={close}><X size={18} /></button>
+    </div>
+  );
+
   return (
     <>
-      <input ref={input} className="field" aria-label={label} aria-haspopup="menu" aria-expanded={open} placeholder={label} autoComplete="off"
-        value={open ? query : value}
+      <input ref={input} className="field" aria-label={label} aria-haspopup="menu" aria-expanded={open} placeholder={label} autoComplete="off" readOnly={typeof window !== 'undefined' && window.innerWidth < 640}
+        value={open && !pos?.narrow ? query : value}
         onClick={() => setOpen(true)}
         onChange={(e) => { setOpen(true); setLine(null); setQuery(e.target.value); }}
         onKeyDown={(e) => {
@@ -116,18 +127,21 @@ export default function StationPicker({ label, stations, selected, onPick, singl
       {open && pos && createPortal(
         // Portalled to <body> so no modal or scroll container can clip it.
         <div ref={menu} className={document.querySelector('.dark-ui') ? 'dark-ui' : ''} onKeyDown={keys}>
+          {pos.narrow && <div aria-hidden className="fixed inset-0 z-[1390] bg-black/40" onClick={close} />}
           {searching ? (
             <div data-panel="results" role="menu" className="panel menu" style={pos.main as CSSProperties}>
+              {pos.narrow && header}
               {found.length ? found.map(row) : <p className="px-2 py-1">No matching station.</p>}
             </div>
           ) : (
             <>
               {!(pos.narrow && line) && (
-                <div data-panel="lines" role="menu" className="panel menu" style={pos.main as CSSProperties}>
+                <div data-panel="lines" role="menu" className="panel menu menu-slide" style={pos.main as CSSProperties}>
+                  {pos.narrow && header}
                   {lines.map((l) => (
                     <button key={l.id} type="button" data-line={l.id} disabled={!stations.some((s) => s.lineIds.includes(l.id))}
                       aria-expanded={line === l.id} className={`menu-row disabled:opacity-40 ${line === l.id ? 'bg-blue-500/20' : ''}`}
-                      onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !e.currentTarget.disabled) setLine(l.id); }}
+                      onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !pos.narrow && !e.currentTarget.disabled) setLine(l.id); }}
                       onClick={() => setLine(l.id)}>
                       <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: l.color }} />
                       <span className="flex-1">{l.name}</span><ChevronRight size={14} />
@@ -136,8 +150,13 @@ export default function StationPicker({ label, stations, selected, onPick, singl
                 </div>
               )}
               {line && (
-                <div data-panel="stations" role="menu" aria-label={current?.name} className="panel menu" style={(pos.narrow ? pos.main : pos.sub) as CSSProperties}>
-                  {pos.narrow && <button type="button" className="menu-row font-semibold" onClick={() => setLine(null)}><ChevronLeft size={14} />Back to lines</button>}
+                <div key={line} data-panel="stations" role="menu" aria-label={current?.name} className="panel menu menu-slide" style={(pos.narrow ? pos.main : pos.sub) as CSSProperties}>
+                  {pos.narrow && (
+                    <div className="menu-head">
+                      <button type="button" className="menu-row font-semibold" onClick={() => setLine(null)}><ChevronLeft size={16} />Back to lines</button>
+                      <button type="button" className="rounded-full p-2" aria-label="Close picker" onClick={close}><X size={18} /></button>
+                    </div>
+                  )}
                   {onLine.map(row)}
                 </div>
               )}

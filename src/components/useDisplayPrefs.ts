@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { Prefs } from '@/lib/prefs';
 
-export const DIM = { subtle: 0.4, balanced: 0.18, focus: 0.07 };
+export const DIM = { subtle: 0.32, balanced: 0.14, focus: 0.06 };
 export const HALO = { standard: 13, thick: 16, extra: 19 };
 export const TEXT_SCALE = { small: 0.85, default: 1, large: 1.2 };
 

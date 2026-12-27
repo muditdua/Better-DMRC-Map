@@ -4,6 +4,7 @@ export const DEFAULT_PREFS = {
   strength: 'moderate' as keyof typeof PENALTY,
   longWalks: ['netaji-subhash-place', 'dhaula-kuan', 'durgabai-deshmukh-south-campus', 'noida-sector-51', 'noida-sector-52'],
   avoidLongWalks: false,
+  avoidCrowded: false,
   reducedMotion: false,
   haptics: true,
   wakeLock: false,

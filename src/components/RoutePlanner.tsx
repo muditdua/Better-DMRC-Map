@@ -3,6 +3,7 @@ import { ArrowUpDown, Briefcase, House, LocateFixed, X } from 'lucide-react';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Station } from '@/data/types';
 import ChipRow from './ChipRow';
+import Grabber from './Grabber';
 import RouteCard, { type Avoidance } from './RouteCard';
 import { useIsDesktop } from './useIsDesktop';
 import { useNearest } from './useNearest';
@@ -10,7 +11,7 @@ import { load, save } from '@/lib/storage';
 import { stations } from '@/data/stations';
 import type { Hop } from '@/lib/dijkstra';
 
-export interface Query { from: string; to: string; fewest: boolean; planned: boolean; avoid: boolean }
+export interface Query { from: string; to: string; fewest: boolean; planned: boolean; avoid: boolean; avoidWalks: boolean }
 const name = (id: string) => stations.find((s) => s.id === id)?.name ?? '';
 
 function Picker({ label, text, onText }: { label: string; text: string; onText: (text: string, id: string) => void }) {
@@ -100,10 +101,11 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
 
   return (
     <>
-      {!open ? (
+      {!open && (
         <button className="panel absolute bottom-8 left-3 z-[1000] px-4 py-2 text-sm font-semibold md:bottom-auto md:top-3" onClick={() => setOpen(true)}>Route planner ▸</button>
-      ) : (
-        <div className="panel sheet split text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-64 lg:w-80">
+      )}
+        <div data-sheet data-open={open} className={`panel sheet split drawer planner-sheet text-sm md:absolute md:left-3 md:top-3 md:z-[1000] md:max-h-[calc(100dvh-1.5rem)] md:w-64 lg:w-80 ${route ? 'has-route' : ''}`}>
+          <Grabber onClose={() => setOpen(false)} />
           <div className="flex shrink-0 items-center justify-between gap-2">
             <button type="button" className="flex-1 text-left font-semibold" onClick={() => setOpen(false)}>Route planner ▾</button>
             {(fields.from.text || fields.to.text) && (
@@ -155,11 +157,10 @@ export default function RoutePlanner({ home, work, query, onChange, onLocate, ro
           {query.from && query.to && query.from !== query.to && !route && <p>{avoidance.excluded.length ? 'No route is possible while avoiding these interchanges.' : 'No route in the data loaded so far.'}</p>}
           {!route && avoidance.excluded.length > 0 && <button type="button" className="field" onClick={avoidance.reset}>Clear exclusions</button>}
           </div>
-          {directions && <div className="mt-2 flex min-h-0 flex-col">{card}</div>}
+          {directions && <div className="mt-2 flex min-h-0 flex-1 flex-col">{card}</div>}
         </div>
-      )}
       {desktop && route && (
-        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex max-h-[calc(100dvh-11.5rem)] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
+        <aside aria-label="Active route" className="panel route-card absolute right-3 top-40 z-[900] flex h-[min(36rem,calc(100dvh-11.5rem))] w-80 flex-col p-3 text-sm md:!w-64 lg:!w-80">
           {card}
         </aside>
       )}

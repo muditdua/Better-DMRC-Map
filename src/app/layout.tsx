@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './themes.css';
 import OfflineBanner from '@/components/OfflineBanner';
 import ServiceWorkerRegistrar from '@/components/ServiceWorkerRegistrar';
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="frosted-glass" suppressHydrationWarning>
       <body>
         {children}
         <OfflineBanner />

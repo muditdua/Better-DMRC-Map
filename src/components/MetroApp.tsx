@@ -1,12 +1,13 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { edges } from '@/data/edges';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { findRoute } from '@/lib/dijkstra';
 import { load, save } from '@/lib/storage';
 import { DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
+import { DEFAULT_THEME, useTheme } from '@/lib/theme';
 import SettingsPanel from './SettingsPanel';
 import { DIM, HALO, TEXT_SCALE, useDisplayPrefs } from './useDisplayPrefs';
 import LayerMenu, { defaultLayers } from './LayerMenu';
@@ -16,7 +17,7 @@ const MetroMap = dynamic(() => import('./MetroMap'), { ssr: false, loading: () =
 
 export default function MetroApp() {
   const [layers, setLayers] = useState(defaultLayers);
-  const [query, setQuery] = useState<Query>({ from: '', to: '', fewest: false, planned: false, avoid: false });
+  const [query, setQuery] = useState<Query>({ from: '', to: '', fewest: false, planned: false, avoid: false, avoidWalks: false });
   const [selected, setSelected] = useState('');
   const [settings, setSettings] = useState(false);
   const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null);
@@ -31,6 +32,8 @@ export default function MetroApp() {
     const saved = load<{ layers?: Partial<typeof defaultLayers>; fewest?: boolean; planned?: boolean; avoid?: boolean }>('metro-settings', {});
     const l = saved.layers ?? {};
     setLayers({ ...defaultLayers, ...l, lines: { ...defaultLayers.lines, ...l.lines }, status: { ...defaultLayers.status, ...l.status }, labels: { ...defaultLayers.labels, ...l.labels } });
+    const p = { ...DEFAULT_PREFS, ...load<Partial<Prefs>>('metro-prefs', {}) };
+    setPrefs(p);
     const url = new URLSearchParams(location.search);
     const valid = (id: string | null) => stations.some((s) => s.id === id);
     const from = url.get('from'), to = url.get('to');
@@ -39,7 +42,8 @@ export default function MetroApp() {
       from: shared ? from! : '', to: shared ? to! : '',
       fewest: shared ? url.get('mode') === 'minInterchanges' : !!saved.fewest,
       planned: shared ? url.get('planned') === '1' : !!saved.planned,
-      avoid: shared ? url.get('avoid') === '1' : !!saved.avoid,
+      avoid: shared ? url.get('avoid') === '1' : p.avoidCrowded,
+      avoidWalks: shared ? url.get('walks') === '1' : p.avoidLongWalks,
     });
     if (window.innerWidth >= 768 || shared) setOpen({ layers: false, route: true });
     setReady(true);
@@ -47,15 +51,15 @@ export default function MetroApp() {
 
   useEffect(() => {
     if (!ready) return;
-    save('metro-settings', { layers, fewest: query.fewest, planned: query.planned, avoid: query.avoid });
+    save('metro-settings', { layers, fewest: query.fewest, planned: query.planned });
     const params = query.from && query.to
-      ? `?from=${query.from}&to=${query.to}&mode=${query.fewest ? 'minInterchanges' : 'fastest'}&planned=${query.planned ? 1 : 0}${query.avoid ? '&avoid=1' : ''}`
+      ? `?from=${query.from}&to=${query.to}&mode=${query.fewest ? 'minInterchanges' : 'fastest'}&planned=${query.planned ? 1 : 0}${query.avoid ? '&avoid=1' : ''}${query.avoidWalks ? '&walks=1' : ''}`
       : '';
     window.history.replaceState(null, '', location.pathname + params);
   }, [ready, layers, query]);
 
   useEffect(() => {
-    document.documentElement.style.colorScheme = layers.dark ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = 'dark';
   }, [layers.dark]);
 
   // Escape closes the top-most thing: station card, then drawer, then route.
@@ -72,12 +76,18 @@ export default function MetroApp() {
   }, [selected, open, settings]);
 
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [theme, setTheme] = useTheme();
   const [excluded, setExcluded] = useState<string[]>([]);
-  useEffect(() => { setPrefs({ ...DEFAULT_PREFS, ...load<Partial<Prefs>>('metro-prefs', {}) }); }, []);
-  const changePrefs = (next: Prefs) => { setPrefs(next); save('metro-prefs', next); };
+  const changePrefs = (next: Prefs) => {
+    // Changing a default also applies it to the current trip.
+    if (next.avoidCrowded !== prefs.avoidCrowded) setQuery((q) => ({ ...q, avoid: next.avoidCrowded }));
+    if (next.avoidLongWalks !== prefs.avoidLongWalks) setQuery((q) => ({ ...q, avoidWalks: next.avoidLongWalks }));
+    setPrefs(next);
+    save('metro-prefs', next);
+  };
   // Exclusions belong to one trip.
   useEffect(() => { setExcluded([]); }, [query.from, query.to]);
-  const resetAll = () => { changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false })); };
+  const resetAll = () => { setTheme(DEFAULT_THEME); changePrefs(DEFAULT_PREFS); setLayers(defaultLayers); setExcluded([]); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false, avoidWalks: false })); };
   const avoidance = {
     excluded,
     exclude: (id: string) => { setExcluded((x) => (x.includes(id) ? x : [...x, id])); setSelected(''); },
@@ -94,22 +104,37 @@ export default function MetroApp() {
     const usable = query.planned ? edges : edges.filter((e) => e.status === 'operational');
     const find = (fewest: boolean) => findRoute(usable, query.from, query.to, {
       fewest, avoidCrowds: query.avoid, crowdedIds: prefs.crowded, crowdedPenalty: PENALTY[prefs.strength],
-      longWalkIds: prefs.longWalks, avoidLongWalks: prefs.avoidLongWalks, excludedIds: excluded,
+      longWalkIds: prefs.longWalks, avoidLongWalks: query.avoidWalks, excludedIds: excluded,
     });
     return { fastest: find(false), fewest: find(true) };
-  }, [query.from, query.to, query.planned, query.avoid, prefs, excluded]);
+  }, [query.from, query.to, query.planned, query.avoid, query.avoidWalks, prefs, excluded]);
   const route = (query.fewest ? options?.fewest : options?.fastest) ?? null;
   useDisplayPrefs(prefs, !!route);
+  // Tapping a station's Start/End button: show it registered, then move on by itself.
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), [selected]);
+  const choose = (end: 'from' | 'to', id: string) => {
+    const other = end === 'from' ? 'to' : 'from';
+    const next = { ...query, [end]: id, [other]: query[other] === id ? '' : query[other] };
+    setQuery(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { setSelected(''); if (next.from && next.to) show('route', true); }, 900);
+  };
+  // A tap on empty map also puts the planner sheet away on phones.
+  const select = useCallback((id: string) => {
+    setSelected(id);
+    if (!id && window.innerWidth < 768) setOpen((o) => ({ ...o, route: false }));
+  }, []);
   // The card closes itself if its station is hidden by the layer toggles.
   const s = stations.find((x) => x.id === selected && x.lineIds.some((l) => layers.lines[l]) && layers.status[x.status]);
   return (
     <main className={`relative h-dvh w-full ${layers.dark ? 'dark-ui' : ''}`}>
-      <MetroMap dimOpacity={DIM[prefs.dimming]} halo={HALO[prefs.halo]} textScale={TEXT_SCALE[prefs.labelSize]} focus={focus} layers={layers} route={route} onSelect={setSelected} />
+      <MetroMap dimOpacity={DIM[prefs.dimming]} halo={HALO[prefs.halo]} textScale={TEXT_SCALE[prefs.labelSize]} focus={focus} layers={layers} route={route} onSelect={select} from={query.from} to={query.to} />
       <RoutePlanner home={prefs.home} work={prefs.work} open={open.route} setOpen={(v) => show('route', v)} query={query} onChange={setQuery} route={route} options={options} avoidance={avoidance}
         onLocate={({ lat, lng }) => { if (!query.to) setFocus({ lat, lng }); }} />
-      <SettingsPanel open={settings} setOpen={setSettings} prefs={prefs} onChange={changePrefs} onResetAll={resetAll} />
+      <SettingsPanel theme={theme} onTheme={setTheme} open={settings} setOpen={setSettings} prefs={prefs} onChange={changePrefs} onResetAll={resetAll} />
       <LayerMenu open={open.layers} setOpen={(v) => show('layers', v)} value={layers} onChange={setLayers}
-        onReset={() => { setLayers(defaultLayers); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: false })); }} />
+        onReset={() => { setLayers(defaultLayers); setQuery((q) => ({ ...q, fewest: false, planned: false, avoid: prefs.avoidCrowded, avoidWalks: prefs.avoidLongWalks })); }} />
       {s && (
         <div className="panel absolute left-1/2 top-16 z-[1100] w-72 -translate-x-1/2 p-3 text-sm">
           <button className="float-right" aria-label="Close" onClick={() => setSelected('')}>✕</button>
@@ -125,8 +150,12 @@ export default function MetroApp() {
             </div>
           )}
           <div className="mt-2 flex gap-2">
-            <button className="field" onClick={() => { setQuery({ ...query, from: s.id }); setSelected(''); }}>Start here</button>
-            <button className="field" onClick={() => { setQuery({ ...query, to: s.id }); setSelected(''); }}>End here</button>
+            {([['from', 'Start here', 'bg-green-600'], ['to', 'End here', 'bg-red-600']] as const).map(([end, label, colour]) => (
+              <button key={end} aria-pressed={query[end] === s.id} onClick={() => choose(end, s.id)}
+                className={`field ${query[end] === s.id ? `!${colour} font-semibold text-white` : ''}`}>
+                {query[end] === s.id ? '✓ ' : ''}{label}
+              </button>
+            ))}
           </div>
         </div>
       )}

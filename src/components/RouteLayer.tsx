@@ -16,8 +16,11 @@ export function keyStops(route: Hop[]) {
 }
 
 function RouteLayer({ route, dark, halo, onSelect }: { route: Hop[]; dark: boolean; halo: number; onSelect: (id: string) => void }) {
-  const { routeLines, routeStops } = renderers(useMap());
-  const casing = dark ? '#ffffff' : '#0f172a';
+  const { routeGlow, routeLines, routeStops } = renderers(useMap());
+  const casing = dark ? '#05070d' : '#0f172a';
+  const outline = halo - 4; // the thickness setting
+  const colour = (leg: Hop[]) => lines.find((l) => l.id === leg[0].edge.lineId)?.color ?? '#888';
+  const points = (leg: Hop[]) => [at(leg[0].from), ...leg.map((h) => at(h.to))];
   const path = [at(route[0].from), ...route.map((h) => at(h.to))];
   const legs: Hop[][] = [];
   for (const h of route) {
@@ -37,7 +40,11 @@ function RouteLayer({ route, dark, halo, onSelect }: { route: Hop[]; dark: boole
   return (
     <>
       <>
-        <Polyline renderer={routeLines} positions={path} interactive={false} pathOptions={{ color: casing, weight: halo, opacity: 1 }} />
+        {legs.map((leg, i) => (
+          <Polyline key={`glow-${i}-${leg[0].from}-${leg.at(-1)!.to}-${colour(leg)}`} renderer={routeGlow} interactive={false} className="route-halo"
+            positions={points(leg)} pathOptions={{ color: colour(leg), weight: outline + 8, opacity: 0.38 }} />
+        ))}
+        <Polyline renderer={routeLines} positions={path} interactive={false} pathOptions={{ color: casing, weight: outline, opacity: 1 }} />
         {legs.map((leg, i) => (
           <Polyline renderer={routeLines} key={`${i}-${leg[0].from}-${leg.at(-1)!.to}`} interactive={false}
             positions={[at(leg[0].from), ...leg.map((h) => at(h.to))]}
@@ -49,7 +56,7 @@ function RouteLayer({ route, dark, halo, onSelect }: { route: Hop[]; dark: boole
       </>
       <>
         {route.slice(1).map((h) => (
-          <CircleMarker renderer={routeStops} key={h.from} center={at(h.from)} radius={4} {...click(h.from)} pathOptions={{ color: casing, weight: 2, fillColor: '#fff', fillOpacity: 1 }} />
+          <CircleMarker renderer={routeStops} key={h.from} center={at(h.from)} radius={4} {...click(h.from)} pathOptions={{ color: '#0f172a', weight: 2, fillColor: '#fff', fillOpacity: 1 }} />
         ))}
         {[...new Set(changes)].map((id) => (
           <CircleMarker renderer={routeStops} key={`x-${id}`} center={at(id)} radius={10} {...click(id)} pathOptions={{ color: '#f59e0b', weight: 5, fillColor: '#fff', fillOpacity: 1 }}>

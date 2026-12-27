@@ -60,11 +60,20 @@
     "UI polish: removed floating Clear route, ChipRow.tsx, route card rows and fares, modal scrim",
     "Display & Access tab: DisplayTab.tsx, useDisplayPrefs.ts",
     "Clear controls: header Clear and per-input \u00d7 in RoutePlanner.tsx; close \u00d7 on RouteCard.tsx",
-    "components/StationPicker.tsx: cascading Line \u2192 Station menu (portal) for crowded, long walks, Home/Work"
+    "components/StationPicker.tsx: cascading Line \u2192 Station menu (portal) for crowded, long walks, Home/Work",
+    "Mobile pass: Grabber.tsx swipe-to-close, drawer transitions, Layers 2-column + backdrop, Start/End feedback, route-view avoid chips, phone station picker sheet, mobile fitBounds",
+    "Fare/time calibration: lib/track.ts (per-line track factor, speed + stop time), lib/fare.ts (holidays, off-peak 0.81)",
+    "Fixed desktop click blocking (LayerMenu wrapper pointer-events); fares are read-only badges",
+    "Zero-shift RouteCard: fixed header, compare row, fare grid, avoid chips; fixed-height phone sheet",
+    "components/FareInfo.tsx floating popover; fixed-height route card; tests/layout_check.py",
+    "lib/fareDistance.ts: shortest-path fare distance with fare-only overrides; disclaimer in fare popover and Settings",
+    "lib/airportFare.ts (station matrix), lib/tripFare.ts (DMRC + Airport + Rapid flat 20)",
+    "Themes: lib/theme.ts, app/themes.css, Settings Themes tab; leg anatomy; neon route glow"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
-    "Settings not built: theme (System/Dark/Light), label density, default mode/fare/scope, auto-fit toggle, route dash toggle"
+    "Settings not built: theme (System/Dark/Light), label density, default mode/fare/scope, auto-fit toggle, route dash toggle",
+    "Audit the left planner, Settings and Layers against the no-layout-shift rule"
   ],
   "linesStatus": {
     "red": "done",
@@ -118,8 +127,20 @@
     "sw.js is network-first for static files on local addresses; dev unregisters any worker.",
     "Network and stations render on canvas; active route stays SVG. Rotator overrides mouseEventToContainerPoint while rotated.",
     "Total time includes transfer walk (estimate) plus 3 min wait per change. Crowded hubs: Rajiv Chowk, Kashmere Gate.",
-    "Desktop (>=768px): route card docked right at top-40, below Layers, fit and reset-rotation controls."
+    "Desktop (>=768px): route card docked right at top-40, below Layers, fit and reset-rotation controls.",
+    "Avoid toggles are per trip (query.avoid, query.avoidWalks); defaults live in prefs.avoidCrowded / prefs.avoidLongWalks.",
+    "Planner sheet has no scrim on phones so stations stay tappable; tapping empty map closes it.",
+    "Per-line track factors (1.03-1.13) from published lengths, not a flat 1.22: a flat factor would overcharge.",
+    "Benchmark Nanaksar-Haiderpur Village: Rs 32 is the Sunday fare; weekday is Rs 43 at about 13 km. Needs checking against DMRC.",
+    "Off-peak = token*0.81 as requested; DMRC describes up to 20%.",
+    "Always hit-test controls at 919x770 and 1280x800 after layout changes: hidden-but-mounted drawers still occupy space.",
+    "Fare overrides (factor 1.0 on March 2026 Pink/Magenta stretches, 1.05 NSP-Mayapuri) are calibrated to user-reported weekday Rs 32, not measured; published section lengths imply more than 12 km for Nanaksar-Haiderpur Village. Verify on DMRC.",
+    "No off-peak extra on Airport Express (DMRC). Rapid Metro flat 20 with no discount (unverified). Aqua fare not included. Airport matrix is user-supplied.",
+    "Theme key: localStorage \"metro-theme\" (frosted-glass default), set as data-theme on <html>. All themes are dark; Dark map only controls the map."
   ],
-  "nextExactStep": "Test on a real phone (haptics, wake lock), then add the remaining routing/display defaults if wanted.",
-  "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply."
+  "nextExactStep": "Test on real phones (swipe, picker, keyboard), then deploy.",
+  "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply. To test a new zip: delete .next, rebuild, restart; an old .next serves old UI.",
+  "nonNegotiableUIRules": [
+    "NEVER introduce layout shifts (CLS) across any component, modal, sheet or toggle: always reserve fixed space for conditional rows/badges, prevent text-wrapping changes across states, keep cards/panels anchored consistently, and animate open/close via transform/opacity or grid-template-rows rather than snapping layout height."
+  ]
 }

@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Maximize } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { CircleMarker, Marker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { edges } from '@/data/edges';
@@ -31,7 +31,7 @@ function FitNetwork({ tick, layers }: { tick: number; layers: Layers }) {
     // At least zoom 10, so the network fills a phone screen even if the far ends fall just outside.
     const zoom = Math.min(12, Math.max(10, map.getBoundsZoom(bounds, false, L.point(48, 48))));
     // On wide screens, shift the view so the open route panel does not cover the western end.
-    const panel = window.innerWidth >= 768 ? document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0 : 0;
+    const panel = window.innerWidth >= 768 ? document.querySelector<HTMLElement>('.planner-sheet[data-open="true"]')?.offsetWidth ?? 0 : 0;
     map.flyTo(map.unproject(map.project(bounds.getCenter(), zoom).subtract([panel / 2, 0]), zoom), zoom, { animate: !prefersLessMotion() });
   }, [tick]); // only when the button is pressed
   return null;
@@ -57,8 +57,13 @@ function FocusStation({ focus }: { focus: { lat: number; lng: number } | null })
 // On wide screens keep the route clear of the planner (left) and the route card (right).
 function fitOptions(el: HTMLElement) {
   const rotated = el.clientWidth > window.innerWidth;
+  // On phones, fit into the space above the open sheet, leaving room for the Start/End labels.
+  if (!rotated && window.innerWidth < 768) {
+    const sheet = document.querySelector<HTMLElement>('.planner-sheet[data-open="true"]')?.offsetHeight ?? 20;
+    return { paddingTopLeft: [28, 76] as [number, number], paddingBottomRight: [Math.min(175, window.innerWidth * 0.46), sheet + 16] as [number, number] };
+  }
   if (rotated || window.innerWidth < 1000) return { padding: paddingFor(el) };
-  const left = document.querySelector<HTMLElement>('.sheet')?.offsetWidth ?? 0;
+  const left = document.querySelector<HTMLElement>('.planner-sheet[data-open="true"]')?.offsetWidth ?? 0;
   return { paddingTopLeft: [left + 40, 60] as [number, number], paddingBottomRight: [360, 40] as [number, number] };
 }
 
@@ -66,7 +71,10 @@ function FitRoute({ route }: { route: Hop[] | null }) {
   // A rotated map is larger than the screen, so pad by the hidden margin too.
   const map = useMap();
   useEffect(() => {
-    if (route?.length) map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), { ...fitOptions(map.getContainer()), animate: !prefersLessMotion() });
+    if (!route?.length) return;
+    // Wait a moment so the sheet has its final height before measuring it.
+    const timer = setTimeout(() => map.flyToBounds(route.flatMap((h) => [byId.get(h.from)!, byId.get(h.to)!]).map((s) => [s.lat, s.lng] as [number, number]), { ...fitOptions(map.getContainer()), animate: !prefersLessMotion() }), window.innerWidth < 768 ? 300 : 0);
+    return () => clearTimeout(timer);
   }, [route, map]);
   return null;
 }
@@ -138,9 +146,9 @@ const Network = memo(function Network({ layers, opacity }: { layers: Layers; opa
 });
 
 type Display = { dimOpacity: number; halo: number; textScale: number };
-type Props = Display & { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; onSelect: (id: string) => void };
+type Props = Display & { layers: Layers; route: Hop[] | null; focus: { lat: number; lng: number } | null; from: string; to: string; onSelect: (id: string) => void };
 
-function MetroMap({ layers, route, focus, onSelect, dimOpacity, halo, textScale }: Props) {
+function MetroMap({ layers, route, focus, from, to, onSelect, dimOpacity, halo, textScale }: Props) {
   const t = tiles(layers.dark);
   // Unbounded so the CSS transition never spins the long way round; shown as 0–359.
   const [angle, setAngle] = useState(0);
@@ -182,13 +190,17 @@ function MetroMap({ layers, route, focus, onSelect, dimOpacity, halo, textScale 
       <Markers dimOpacity={dimOpacity} textScale={textScale} layers={layers} angle={angle} route={route} onSelect={onSelect} />
       <FitRoute route={route} />
       <FocusStation focus={focus} />
+      {([[from, '#16a34a'], [to, '#dc2626']] as const).map(([id, colour]) => byId.has(id) && (
+        <Marker key={`${id}-${colour}`} position={[byId.get(id)!.lat, byId.get(id)!.lng]} interactive={false}
+          icon={L.divIcon({ className: '', iconSize: [0, 0], html: `<span class="pulse-ring" style="border-color:${colour}"></span>` })} />
+      ))}
       <FitNetwork tick={fit} layers={layers} />
     </MapContainer>
     </div>
-    <button className="panel absolute right-3 top-16 z-[900] p-2" aria-label="Fit whole network" title="Fit whole network"
+    <button className="panel absolute right-3 top-16 z-[900] p-2 max-md:top-20" aria-label="Fit whole network" title="Fit whole network"
       onClick={() => { setAngle(Math.round(angle / 360) * 360); setFit(fit + 1); }}><Maximize size={18} /></button>
     {shown !== 0 && (
-      <button className="panel absolute right-3 top-28 z-[900] px-3 py-2 text-sm" onClick={() => setAngle(Math.round(angle / 360) * 360)}>
+      <button className="panel absolute right-3 top-28 z-[900] max-md:top-32 px-3 py-2 text-sm" onClick={() => setAngle(Math.round(angle / 360) * 360)}>
         {shown}° · Reset rotation (0°)
       </button>
     )}

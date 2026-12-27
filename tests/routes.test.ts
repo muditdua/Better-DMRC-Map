@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import { edges } from '../src/data/edges';
 import { stations } from '../src/data/stations';
 import { findRoute, type Hop, type RouteOptions } from '../src/lib/dijkstra';
+import { fareBreakdown } from '../src/lib/fare';
 import { tripStats } from '../src/lib/trip';
+import { tripFare } from '../src/lib/tripFare';
+import { airportFare } from '../src/lib/airportFare';
 
 const live = edges.filter((e) => e.status === 'operational');
 const go = (from: string, to: string, options?: RouteOptions, graph = live) => {
@@ -64,10 +67,60 @@ test('excluded interchanges are routed around, or give no route', () => {
 });
 
 test('custom crowded and long-walk penalties change the route', () => {
-  const usual = tripStats(go('rithala', 'lajpat-nagar')).changes[0];
-  const crowded = go('rithala', 'lajpat-nagar', { avoidCrowds: true, crowdedIds: [usual], crowdedPenalty: 1000 });
+  const usual = tripStats(go('rithala', 'rajouri-garden')).changes[0];
+  const crowded = go('rithala', 'rajouri-garden', { avoidCrowds: true, crowdedIds: [usual], crowdedPenalty: 1000 });
   assert.ok(!tripStats(crowded).changes.includes(usual));
-  const walked = go('rithala', 'lajpat-nagar', { avoidLongWalks: true, longWalkIds: ['netaji-subhash-place'] });
+  const walked = go('rithala', 'rajouri-garden', { avoidLongWalks: true, longWalkIds: ['netaji-subhash-place'] });
   assert.equal(usual, 'netaji-subhash-place');
   assert.ok(!tripStats(walked).changes.includes(usual));
+});
+
+// Fixed weekday: Sundays and holidays use lower slabs.
+const MONDAY = new Date(2026, 11, 28);
+const WANT = { token: 32, card: 28.8, offPeak: 25.92 };
+
+test('benchmark: Uttari Pitampura to Mayapuri, direct or via Majlis Park', () => {
+  const [a, b] = ['uttari-pitampura-prashant-vihar', 'mayapuri'];
+  const direct = go(a, b);
+  const detour = go(a, b, { excludedIds: ['madhuban-chowk'] });
+  assert.ok(via(direct).includes('madhuban-chowk') && via(detour).includes('majlis-park'));
+  for (const route of [direct, detour]) {
+    const { km } = tripStats(route);
+    assert.deepEqual(fareBreakdown(km, MONDAY), WANT);
+  }
+  console.log(`Uttari Pitampura → Mayapuri fare distance: ${tripStats(direct).km.toFixed(2)} km (limit 12)`);
+});
+
+test('benchmark: Nanaksar - Sonia Vihar to Haiderpur Village', () => {
+  const stats = tripStats(go('nanaksar-sonia-vihar', 'haiderpur-village'));
+  assert.deepEqual(stats.changes, ['majlis-park']);
+  assert.ok(stats.minutes >= 26 && stats.minutes <= 28, String(stats.minutes));
+  assert.deepEqual(fareBreakdown(stats.km, MONDAY), WANT);
+  console.log(`Nanaksar → Haiderpur Village fare distance: ${stats.km.toFixed(2)} km (limit 12), ${stats.minutes} min`);
+});
+
+test('August 2025 slabs, holidays and discounts', () => {
+  const monday = new Date(2026, 11, 28);
+  assert.deepEqual([2, 5, 12, 21, 32, 33].map((km) => fareBreakdown(km, monday).token), [11, 21, 32, 43, 54, 64]);
+  assert.deepEqual([2, 5, 12, 21, 32, 33].map((km) => fareBreakdown(km, new Date(2027, 0, 26)).token), [11, 11, 21, 32, 43, 54]);
+  assert.deepEqual(fareBreakdown(10, monday), { token: 32, card: 28.8, offPeak: 25.92 });
+});
+
+test('Airport Express uses the station-pair matrix, with no off-peak extra', () => {
+  const route = go('new-delhi', 'dwarka-sector-21');
+  assert.ok(route.every((h) => h.edge.lineId === 'airport'));
+  const fare = tripFare(route, tripStats(route).km, MONDAY)!;
+  assert.deepEqual([fare.token, fare.card, fare.offPeak], [64, 57.6, 57.6]);
+  const ids = ['new-delhi', 'shivaji-stadium', 'dhaula-kuan', 'delhi-aerocity', 'igi-airport-t3', 'dwarka-sector-21', 'yashobhoomi-dwarka-sector-25'];
+  for (const a of ids) for (const b of ids) assert.equal(airportFare(a, b), airportFare(b, a));
+  assert.equal(airportFare('new-delhi', 'yashobhoomi-dwarka-sector-25'), 75);
+});
+
+test('Rapid Metro is a flat ₹20, added to the DMRC fare on mixed trips', () => {
+  const only = go('sector-55-56', 'cyber-city');
+  assert.equal(tripFare(only, tripStats(only).km, MONDAY)!.token, 20);
+  const mixed = go('sector-55-56', 'rajiv-chowk');
+  const fare = tripFare(mixed, tripStats(mixed).km, MONDAY)!;
+  assert.deepEqual(fare.parts.map((p) => p.label), ['DMRC', 'Rapid Metro']);
+  assert.equal(fare.token, fareBreakdown(tripStats(mixed).km, MONDAY).token + 20);
 });

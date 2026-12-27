@@ -23,7 +23,7 @@ export default function ShareButton({ text }: { text: string }) {
       <button type="button" className="field flex justify-center gap-1" onClick={share}>
         <Share2 size={16} />{state === 'copied' ? 'Copied!' : 'Share'}
       </button>
-      {state === 'manual' && <textarea readOnly aria-label="Route summary to copy" className="field w-full text-xs" rows={3} value={`${text}\n${window.location.href}`} onFocus={(e) => e.target.select()} />}
+      {state === 'manual' && <textarea readOnly aria-label="Route summary to copy" className="field panel absolute inset-x-0 top-20 z-10 text-xs" rows={3} value={`${text}\n${window.location.href}`} onFocus={(e) => e.target.select()} />}
     </>
   );
 }

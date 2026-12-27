@@ -9,6 +9,7 @@ function create(map: L.Map) {
   return {
     edges: L.canvas({ pane: 'overlayPane' }),
     stations: L.canvas({ pane: pane('stations', 420), tolerance: 6 }), // a little slack for fingers
+    routeGlow: L.svg({ pane: pane('route-glow', 445) }), // separate, so dash frames do not repaint the blur
     routeLines: L.svg({ pane: pane('route-lines', 450) }),
     routeStops: L.svg({ pane: pane('route-stops', 460) }),
   };

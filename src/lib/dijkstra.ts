@@ -1,5 +1,6 @@
 import type { Edge } from '@/data/types';
 import { CROWDED, WAIT_MINUTES, transferAt } from './transfers';
+import { rideMinutes } from './track';
 
 export interface Hop { from: string; to: string; edge: Edge }
 
@@ -60,7 +61,7 @@ export function findRoute(edges: Edge[], start: string, end: string, {
       if (excludedIds.length && ((transfer && excludedIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => excludedIds.includes(id))))) continue;
       if (avoidCrowds && prev && crowdedIds.includes(hop.from)) extra += transfer ? crowdedPenalty : Math.round(crowdedPenalty / 5);
       if (avoidLongWalks && ((transfer && longWalkIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => longWalkIds.includes(id))))) extra += 15;
-      queue.push({ at: hop.to, cost: s.cost + hop.edge.timeMinutes + extra, path: [...s.path, hop] });
+      queue.push({ at: hop.to, cost: s.cost + rideMinutes(hop.edge) + extra, path: [...s.path, hop] });
     }
   }
   return null;
