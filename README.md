@@ -32,3 +32,7 @@ DMRC/NMRC data extracts from github.com/Kitteshwar/delhi-transit-map. Aqua Line 
 
 ## Controls
 Ctrl + mouse wheel rotates the map. Esc closes panels and clears the route. `memory.json` records project status.
+
+## MCP endpoint
+Set `MCP_SECRET` and `ADMIN_PASSWORD` (locally in `.env.local`, on Vercel in Environment Variables, then redeploy).
+Endpoint: `/api/mcp` (POST, `Authorization: Bearer <secret>` or `?key=`). Admin and test page: `/mcp`.

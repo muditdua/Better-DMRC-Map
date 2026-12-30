@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION to discard old app caches.
-const VERSION = 'v4';
+const VERSION = 'v6';
 // On local addresses file names can stay the same while the code changes, so always ask the server first.
 const LOCAL = /^(localhost$|127\.|10\.|100\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(self.location.hostname);
 const SHELL = `metro-shell-${VERSION}`;
@@ -72,6 +72,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // API and admin pages always go to the network and are never cached.
+  if (url.origin === self.location.origin && /^\/(api\/|mcp|\.well-known\/)/.test(url.pathname)) return;
   const same = url.origin === self.location.origin;
   if (request.mode === 'navigate' && same) event.respondWith(navigate(request));
   else if (same && url.pathname.startsWith('/_next/static/')) event.respondWith(cacheFirst(request));

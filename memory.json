@@ -68,7 +68,11 @@
     "components/FareInfo.tsx floating popover; fixed-height route card; tests/layout_check.py",
     "lib/fareDistance.ts: shortest-path fare distance with fare-only overrides; disclaimer in fare popover and Settings",
     "lib/airportFare.ts (station matrix), lib/tripFare.ts (DMRC + Airport + Rapid flat 20)",
-    "Themes: lib/theme.ts, app/themes.css, Settings Themes tab; leg anatomy; neon route glow"
+    "Themes: lib/theme.ts, app/themes.css, Settings Themes tab; leg anatomy; neon route glow",
+    "lib/transfers.ts tiered long walks",
+    "lib/{planRoute,auth,mcpServer}.ts",
+    "app/api/mcp, app/api/mcp-auth, app/mcp admin page",
+    "lib/oauth.ts, app/api/oauth/{authorize,token,metadata}, .well-known rewrites, 401 challenge"
   ],
   "pendingFiles": [
     "verify approximate coordinates",
@@ -136,11 +140,18 @@
     "Always hit-test controls at 919x770 and 1280x800 after layout changes: hidden-but-mounted drawers still occupy space.",
     "Fare overrides (factor 1.0 on March 2026 Pink/Magenta stretches, 1.05 NSP-Mayapuri) are calibrated to user-reported weekday Rs 32, not measured; published section lengths imply more than 12 km for Nanaksar-Haiderpur Village. Verify on DMRC.",
     "No off-peak extra on Airport Express (DMRC). Rapid Metro flat 20 with no discount (unverified). Aqua fare not included. Airport matrix is user-supplied.",
-    "Theme key: localStorage \"metro-theme\" (frosted-glass default), set as data-theme on <html>. All themes are dark; Dark map only controls the map."
+    "Theme key: localStorage \"metro-theme\" (frosted-glass default), set as data-theme on <html>. All themes are dark; Dark map only controls the map.",
+    "Long-walk tiers: Tier1 (+15) is the default Settings list; Tier2 (+6) applies whenever Avoid long walks is on. Minutes are estimates."
   ],
   "nextExactStep": "Test on real phones (swipe, picker, keyboard), then deploy.",
   "notesForNextSession": "Coordinates: data/network.json (DMRC API, 2026-12-03) in github.com/Kitteshwar/delhi-transit-map, Aqua in data/nmrc.json. Edge times can use its hop seconds; a few hops are flagged implausible in its warnings. distanceKm is not in it. Label option \"all\" also skips collision hiding; interchange and planned toggles still apply. To test a new zip: delete .next, rebuild, restart; an old .next serves old UI.",
   "nonNegotiableUIRules": [
     "NEVER introduce layout shifts (CLS) across any component, modal, sheet or toggle: always reserve fixed space for conditional rows/badges, prevent text-wrapping changes across states, keep cards/panels anchored consistently, and animate open/close via transform/opacity or grid-template-rows rather than snapping layout height."
-  ]
+  ],
+  "mcp": {
+    "endpoint": "/api/mcp (stateless POST JSON-RPC, tool plan_metro_route)",
+    "auth": "MCP_SECRET via Bearer or ?key=, timing-safe; admin /mcp uses ADMIN_PASSWORD and a signed HttpOnly 8h cookie",
+    "notes": "No rate limiting. sw.js skips /api/ and /mcp.",
+    "oauth": "Authorization code + PKCE S256, HMAC with MCP_SECRET; code 5 min, token 30 days; consent after /mcp admin login. No dynamic client registration (enter Client ID/Secret in the client), codes not single-use, revoke by changing MCP_SECRET."
+  }
 }

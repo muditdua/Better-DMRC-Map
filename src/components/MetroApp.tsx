@@ -6,7 +6,7 @@ import { lines } from '@/data/lines';
 import { stations } from '@/data/stations';
 import { findRoute } from '@/lib/dijkstra';
 import { load, save } from '@/lib/storage';
-import { DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
+import { withDefaults, DEFAULT_PREFS, PENALTY, type Prefs } from '@/lib/prefs';
 import { DEFAULT_THEME, useTheme } from '@/lib/theme';
 import SettingsPanel from './SettingsPanel';
 import { DIM, HALO, TEXT_SCALE, useDisplayPrefs } from './useDisplayPrefs';
@@ -32,7 +32,7 @@ export default function MetroApp() {
     const saved = load<{ layers?: Partial<typeof defaultLayers>; fewest?: boolean; planned?: boolean; avoid?: boolean }>('metro-settings', {});
     const l = saved.layers ?? {};
     setLayers({ ...defaultLayers, ...l, lines: { ...defaultLayers.lines, ...l.lines }, status: { ...defaultLayers.status, ...l.status }, labels: { ...defaultLayers.labels, ...l.labels } });
-    const p = { ...DEFAULT_PREFS, ...load<Partial<Prefs>>('metro-prefs', {}) };
+    const p = withDefaults(load<Partial<Prefs>>('metro-prefs', {}));
     setPrefs(p);
     const url = new URLSearchParams(location.search);
     const valid = (id: string | null) => stations.some((s) => s.id === id);

@@ -1,5 +1,5 @@
 import type { Edge } from '@/data/types';
-import { CROWDED, WAIT_MINUTES, transferAt } from './transfers';
+import { CROWDED, TIER2, WAIT_MINUTES, WALK_PENALTY, transferAt } from './transfers';
 import { rideMinutes } from './track';
 
 export interface Hop { from: string; to: string; edge: Edge }
@@ -60,7 +60,11 @@ export function findRoute(edges: Edge[], start: string, end: string, {
       const walking = hop.edge.lineId === 'walk';
       if (excludedIds.length && ((transfer && excludedIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => excludedIds.includes(id))))) continue;
       if (avoidCrowds && prev && crowdedIds.includes(hop.from)) extra += transfer ? crowdedPenalty : Math.round(crowdedPenalty / 5);
-      if (avoidLongWalks && ((transfer && longWalkIds.includes(hop.from)) || (walking && [hop.from, hop.to].some((id) => longWalkIds.includes(id))))) extra += 15;
+      if (avoidLongWalks) {
+        const listed = (id: string) => longWalkIds.includes(id);
+        if ((transfer && listed(hop.from)) || (walking && [hop.from, hop.to].some(listed))) extra += WALK_PENALTY.heavy;
+        else if (transfer && hop.from in TIER2) extra += WALK_PENALTY.moderate;
+      }
       queue.push({ at: hop.to, cost: s.cost + rideMinutes(hop.edge) + extra, path: [...s.path, hop] });
     }
   }

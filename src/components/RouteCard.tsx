@@ -72,9 +72,9 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div data-fixed className="relative flex shrink-0 flex-col gap-2 border-b border-current/15 pb-2">
-        <div className="flex h-10 items-start justify-between gap-2">
+        <div className="flex h-14 items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="truncate text-[15px] font-semibold leading-tight" title={`${name(query.from)} → ${name(query.to)}`}>{name(query.from)} → {name(query.to)}</h2>
+            <h2 className="line-clamp-2 text-[15px] font-semibold leading-tight" title={`${name(query.from)} → ${name(query.to)}`}>{name(query.from)} → {name(query.to)}</h2>
             <p className="truncate"><span className="text-white/55">About </span><span className="font-bold tabular-nums text-white">{stats.minutes} min</span><span className="text-white/55"> · {changeCount(stats.changes.length)}</span></p>
           </div>
           <button type="button" className="shrink-0 rounded-full p-1.5" aria-label="Close route" title="Close route" onClick={() => onChange({ ...query, from: '', to: '' })}><X size={18} /></button>
@@ -143,7 +143,7 @@ export default function RouteCard({ query, onChange, route, options, avoidance, 
           const towards = onRing ? `${name(leg[0].to)} (loop)` : termini(leg.at(-1)!, query.planned).map(name).join(' / ');
           return (
             <Fragment key={i}>
-              {change && <div className={`pl-3 text-xs ${change.note ? 'font-semibold text-amber-600' : ''}`}>{changeRow(leg[0].from, <>Change at {name(leg[0].from)} · walk ~{change.minutes} min + wait ~{WAIT_MINUTES} min{change.note && ` · ${change.note}`}</>)}</div>}
+              {change && <div className={`pl-3 text-xs ${change.long ? 'font-semibold text-amber-600' : ''}`}>{changeRow(leg[0].from, <>Change at {name(leg[0].from)} · walk ~{change.minutes} min + wait ~{WAIT_MINUTES} min{change.note && ` · ${change.note}`}</>)}</div>}
               <div className="leg py-1.5 pl-2 pr-2" style={{ '--leg-color': line?.color } as CSSProperties}>
                 <span className="line-pill inline-block rounded-full px-2 py-px text-xs font-semibold">{line?.name}</span>
                 <span className="text-xs opacity-60"> · {leg.length} stop{leg.length === 1 ? '' : 's'}</span>

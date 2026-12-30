@@ -5,6 +5,9 @@ import { stations } from '../src/data/stations';
 import { findRoute, type Hop, type RouteOptions } from '../src/lib/dijkstra';
 import { fareBreakdown } from '../src/lib/fare';
 import { tripStats } from '../src/lib/trip';
+import { checkAuthRequest, open, pkceMatches, seal } from '../src/lib/oauth';
+import { TIER1, TIER2 } from '../src/lib/transfers';
+import { planRoute, resolveStation } from '../src/lib/planRoute';
 import { tripFare } from '../src/lib/tripFare';
 import { airportFare } from '../src/lib/airportFare';
 
@@ -123,4 +126,35 @@ test('Rapid Metro is a flat ₹20, added to the DMRC fare on mixed trips', () =>
   const fare = tripFare(mixed, tripStats(mixed).km, MONDAY)!;
   assert.deepEqual(fare.parts.map((p) => p.label), ['DMRC', 'Rapid Metro']);
   assert.equal(fare.token, fareBreakdown(tripStats(mixed).km, MONDAY).token + 20);
+});
+
+test('long-walk tiers name real stations, and avoiding them never breaks reachability', () => {
+  for (const id of [...Object.keys(TIER1), ...Object.keys(TIER2)]) assert.ok(stations.some((s) => s.id === id), id);
+  go('rithala', 'depot-station', { avoidLongWalks: true, longWalkIds: Object.keys(TIER1) });
+  go('delhi-aerocity', 'sarojini-nagar', { avoidLongWalks: true, longWalkIds: Object.keys(TIER1) });
+});
+
+test('MCP planner resolves names and reports fares', () => {
+  assert.equal(resolveStation('hauz').id, 'hauz-khas');
+  assert.throws(() => resolveStation('nagar'), /ambiguous/);
+  assert.throws(() => resolveStation('Rajiv Chowkk'), /Rajiv Chowk/);
+  const plan = planRoute({ from: 'New Delhi', to: 'dwarka sector 21' }, 'https://example.test');
+  assert.equal(plan.fares?.token, 64);
+  assert.match(plan.url, /from=new-delhi&to=dwarka-sector-21&mode=fastest/);
+});
+
+test('OAuth codes and tokens are signed, typed and expiring; PKCE and redirects are checked', () => {
+  process.env.MCP_SECRET = 'unit-test-secret';
+  const code = seal('code', { a: 1 }, 60);
+  assert.ok(open('code', code));
+  assert.equal(open('token', code), null);
+  assert.equal(open('code', `${code}x`), null);
+  assert.equal(open('code', seal('code', {}, -1)), null);
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'; // RFC 7636 appendix B
+  const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+  assert.ok(pkceMatches(verifier, challenge));
+  const params = { client_id: 'c', redirect_uri: 'https://example.test/cb', response_type: 'code', code_challenge: challenge, code_challenge_method: 'S256' };
+  assert.equal(typeof checkAuthRequest(new URLSearchParams(params)), 'object');
+  for (const bad of [{ redirect_uri: 'http://evil.test/cb' }, { redirect_uri: 'javascript:alert(1)' }, { code_challenge_method: 'plain' }])
+    assert.equal(typeof checkAuthRequest(new URLSearchParams({ ...params, ...bad })), 'string');
 });
